@@ -262,15 +262,15 @@ Task di bawah diurutkan sebagai dependency. Setiap task sebaiknya menjadi issue 
   - Buat struktur `src/planpulse`, `tests`, `migrations`, `scripts`, `data/attachments`.
   - Tambahkan `__init__.py`, `__main__.py`, dan entry point `python -m planpulse`.
   - Acceptance: modul dapat dijalankan dan menampilkan pesan CLI awal.
-- [ ] **PP-002 — Konfigurasi proyek**
+- [x] **PP-002 — Konfigurasi proyek**
   - Tambahkan konfigurasi Python, versi minimum, dependency driver MariaDB, dan instruksi instalasi.
   - Buat `.env.example`; jangan commit `.env`.
   - Acceptance: aplikasi membaca konfigurasi tanpa hardcode credential.
-- [ ] **PP-003 — Git hygiene**
+- [x] **PP-003 — Git hygiene**
   - Buat `.gitignore` untuk virtualenv, cache Python, `.env`, log, hasil export, database dump, dan lampiran operasional.
   - Tambahkan template issue/PR bila menggunakan GitHub.
   - Acceptance: file rahasia dan artefak lokal tidak masuk `git status`.
-- [ ] **PP-004 — Logging dan error handling dasar**
+- [x] **PP-004 — Logging dan error handling dasar**
   - Konfigurasi logging ke terminal/file tanpa credential.
   - Definisikan error domain seperti `ValidationError`, `PermissionDenied`, `NotFound`, dan `DatabaseUnavailable`.
   - Acceptance: error yang dikenal menghasilkan pesan singkat dan tidak membocorkan traceback kepada pengguna.
@@ -702,3 +702,360 @@ Rencana ini disusun berdasarkan dokumen **SKPL Sistem Monitoring Event Task — 
 - Bab 9: rancangan Modular Monolith / 3-Tier serta database relasional 3NF.
 
 Perubahan dari web/REST ke CLI dan pemilihan detail struktur Python/MariaDB pada README ini merupakan keputusan implementasi berdasarkan batasan teknologi yang diberikan, bukan kutipan literal dari SKPL.
+
+## 18. Panduan kolaborasi untuk anggota tim
+
+Bagian ini adalah panduan kerja Git untuk anggota yang baru bergabung. Panduan ini **tidak menambah atau mengubah task fitur PlanPulse**; tujuannya menyamakan cara setiap anggota mengambil kode, mengerjakan task, dan mengirim perubahan.
+
+### 18.1. Persiapan sebelum clone
+
+Pastikan perangkat sudah memiliki:
+
+- Git.
+- Python sesuai versi yang ditetapkan tim di `pyproject.toml` (saat ini target Python 3.11+).
+- MariaDB Server lokal, jika task yang dikerjakan membutuhkan database.
+- Editor kode, misalnya VS Code.
+- Akses ke repository Git (GitHub/GitLab/server Git tim), termasuk izin untuk membuat branch dan Pull Request/Merge Request.
+
+Periksa instalasi:
+
+```bash
+git --version
+python --version
+```
+
+Jika perintah `python` tidak dikenali di Windows, coba `py --version`. Gunakan satu versi Python yang sama dengan anggota lain.
+
+Atur identitas Git satu kali pada perangkat masing-masing. Gunakan nama dan email yang sesuai dengan akun Git hosting:
+
+```bash
+git config --global user.name "Nama Anggota"
+git config --global user.email "email-akun-git@example.com"
+```
+
+Autentikasi ke layanan Git menggunakan SSH key atau metode HTTPS/token yang disediakan Git hosting. Jangan menaruh token/password di URL remote, file source code, atau README.
+
+### 18.2. Clone repository
+
+Minta URL clone dari pengelola repository, lalu jalankan:
+
+```bash
+git clone <repository-url>
+cd <nama-folder-repository>
+```
+
+Contoh format URL (bukan URL repository PlanPulse yang sebenarnya):
+
+```bash
+git clone https://github.com/<organisasi>/<repository>.git
+```
+
+Periksa remote dan branch yang tersedia:
+
+```bash
+git remote -v
+git branch -a
+```
+
+Jika tim menggunakan branch integrasi `develop`, pastikan branch tersebut tersedia. Jika tim memutuskan tidak menggunakan `develop`, gunakan `main` sebagai branch dasar sesuai kesepakatan pengelola repository. Jangan membuat branch dasar baru tanpa koordinasi.
+
+### 18.3. Setup environment lokal
+
+Dari folder repository:
+
+```bash
+# Buat virtual environment
+python -m venv .venv
+
+# Aktifkan di Windows PowerShell
+.venv\Scripts\Activate.ps1
+
+# Alternatif Linux/macOS
+source .venv/bin/activate
+
+# Perbarui pip dan install project beserta dependency
+python -m pip install --upgrade pip
+python -m pip install -e .
+```
+
+Salin `.env.example` menjadi `.env`, lalu isi konfigurasi lokal milik masing-masing anggota:
+
+```bash
+# Linux/macOS
+cp .env.example .env
+
+# Windows Command Prompt
+copy .env.example .env
+```
+
+Jangan saling mengirim atau commit `.env` yang berisi password. Setiap anggota sebaiknya memakai database lokal masing-masing, misalnya `planpulse_dev_nama`, agar eksperimen satu orang tidak mengubah data anggota lain. Sesuaikan `PLANPULSE_DB_NAME` dan credential lokal di `.env`.
+
+Jika task membutuhkan MariaDB, buat database dan user aplikasi lokal sesuai konfigurasi. Contoh SQL berikut dijalankan oleh administrator MariaDB lokal; ganti nama database/user/password sesuai kebutuhan:
+
+```sql
+CREATE DATABASE planpulse_dev
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+CREATE USER 'planpulse_app'@'localhost' IDENTIFIED BY 'ganti-password-lokal';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES
+  ON planpulse_dev.* TO 'planpulse_app'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+Sesuaikan nama database dengan `.env`. Jangan gunakan akun `root` sebagai akun aplikasi. Jalankan migration/seed hanya jika command atau script tersebut sudah tersedia pada branch yang sedang digunakan. Perintah pada bagian Setup developer merupakan target implementasi backlog dan belum tentu tersedia pada setiap tahap pengerjaan.
+
+Verifikasi instalasi dasar:
+
+```bash
+python -m pip show planpulse
+python -m planpulse
+```
+
+Jika entry point atau modul belum selesai diimplementasikan pada branch tersebut, jalankan test/check yang tersedia dan lihat task terkait; jangan menganggap kegagalan fitur yang memang belum dibuat sebagai kesalahan setup.
+
+### 18.4. Ambil perubahan terbaru sebelum mulai task
+
+Sebelum membuat branch baru, pindah ke branch dasar tim dan tarik perubahan terbaru. Contoh jika tim memakai `develop`:
+
+```bash
+git switch develop
+git pull origin develop
+```
+
+Jika tim tidak memakai `develop`, lakukan pada `main`:
+
+```bash
+git switch main
+git pull origin main
+```
+
+Jangan mulai task dari branch lokal yang sudah tertinggal jauh. Jika branch dasar belum ada secara lokal, gunakan `git fetch origin` lalu `git switch --track origin/develop` (atau `origin/main`, sesuai kebijakan tim).
+
+### 18.5. Buat branch untuk task sendiri
+
+Satu branch sebaiknya mengerjakan satu issue/task agar review mudah. Gunakan pola nama branch yang disepakati pada bagian Strategi Git:
+
+```bash
+# Contoh task fitur
+ git switch -c feature/PP-020-login
+
+# Contoh perbaikan bug
+ git switch -c fix/PP-045-status-validation
+
+# Contoh dokumentasi
+ git switch -c docs/PP-001-contributor-guide
+```
+
+Ganti nomor dan deskripsi dengan ID task yang benar. Jangan mengerjakan langsung di `main` atau `develop`. Sebelum mengubah file, pastikan branch aktif sudah benar:
+
+```bash
+git branch --show-current
+git status
+```
+
+### 18.6. Selama mengerjakan task
+
+- Baca deskripsi issue, dependency, dan acceptance criteria sebelum coding.
+- Batasi perubahan pada ruang lingkup task. Jika menemukan pekerjaan lain, buat/catat issue terpisah.
+- Ikuti struktur folder, batas layer, format kode, dan aturan SQL pada README.
+- Tambahkan atau perbarui test yang relevan.
+- Jika mengubah schema database, sertakan migration dan jelaskan dampaknya pada PR. Jangan mengubah database anggota lain.
+- Jangan commit `.env`, password, token, dump database, file lampiran operasional, cache, virtual environment, atau data pribadi.
+- Periksa perubahan sebelum commit:
+
+```bash
+git status
+git diff
+git diff --check
+```
+
+Jalankan test yang relevan sebelum mengirim perubahan. Untuk test bawaan `unittest`, perintah umumnya:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Jika struktur test belum tersedia atau belum lengkap, jalankan test yang sudah ada dan tuliskan keterbatasannya pada deskripsi PR.
+
+### 18.7. Stage dan commit
+
+Pilih file yang memang menjadi bagian task. Hindari `git add .` secara otomatis sebelum memeriksa status, karena file konfigurasi lokal atau data sementara bisa ikut ter-stage.
+
+```bash
+# Stage file tertentu
+ git add src/planpulse/nama_file.py tests/nama_test.py
+
+# Periksa apa yang akan di-commit
+ git status
+ git diff --cached
+
+# Commit dengan Conventional Commits
+ git commit -m "feat(auth): implement login for PP-020"
+```
+
+Contoh prefix commit:
+
+| Prefix | Kapan digunakan |
+|---|---|
+| `feat` | Menambah kemampuan/fungsi |
+| `fix` | Memperbaiki bug |
+| `test` | Menambah atau memperbaiki test |
+| `docs` | Mengubah dokumentasi |
+| `refactor` | Merapikan struktur tanpa mengubah perilaku |
+| `chore` | Pekerjaan pemeliharaan umum |
+| `build` | Konfigurasi build/dependency |
+
+Buat commit yang kecil dan fokus. Jika satu task memiliki perubahan dokumentasi dan implementasi yang terpisah secara logis, keduanya boleh dibuat sebagai commit terpisah. Jangan memasukkan perubahan yang tidak berkaitan hanya karena sudah ada di working directory.
+
+### 18.8. Push branch ke remote
+
+Kirim branch ke repository bersama:
+
+```bash
+git push -u origin feature/PP-020-login
+```
+
+Untuk push berikutnya pada branch yang sama cukup:
+
+```bash
+git push
+```
+
+Push branch milik sendiri, bukan langsung ke `main`/`develop`. Jika push ditolak karena branch remote memiliki commit baru, jangan langsung memakai `--force`; ambil perubahan remote dan selesaikan integrasi dengan cara yang disepakati tim.
+
+### 18.9. Buat Pull Request / Merge Request
+
+Setelah push, buka halaman repository di Git hosting dan buat Pull Request (GitHub) atau Merge Request (GitLab):
+
+- **Source/compare:** branch task milik sendiri.
+- **Target/base:** `develop` jika tim menggunakan branch integrasi; jika tidak, `main`.
+- Cantumkan ID issue/task, misalnya `PP-020`.
+- Jelaskan tujuan, perubahan utama, cara menguji, hasil test, perubahan migration/config, dan risiko yang diketahui.
+- Lampirkan screenshot/output terminal bila membantu reviewer.
+- Minta review dari anggota yang ditunjuk.
+- Tanggapi komentar reviewer dengan commit tambahan pada branch yang sama.
+- Merge hanya setelah approval dan pemeriksaan yang diwajibkan tim terpenuhi.
+
+Template deskripsi PR yang dapat disalin:
+
+```markdown
+## Ringkasan
+- Apa yang diubah?
+
+## Task terkait
+- PP-XXX
+
+## Cara pengujian
+1. ...
+2. ...
+
+## Hasil test
+- [ ] Test lulus
+- [ ] Test belum tersedia (jelaskan alasannya)
+
+## Dampak lain
+- Database/migration:
+- Konfigurasi:
+- Risiko/catatan:
+```
+
+### 18.10. Sinkronkan branch saat task masih dikerjakan
+
+Jika branch dasar berubah ketika task sedang dikerjakan, ambil perubahan terbaru. Pilih satu cara integrasi sesuai kebijakan tim; jangan mencampur merge dan rebase tanpa memahami dampaknya.
+
+Opsi merge (lebih mudah dipahami untuk anggota baru):
+
+```bash
+git fetch origin
+git switch feature/PP-020-login
+git merge origin/develop
+```
+
+Ganti `origin/develop` dengan `origin/main` jika tim tidak menggunakan `develop`. Selesaikan konflik jika ada, jalankan test lagi, lalu push branch.
+
+Opsi rebase hanya jika tim menyepakatinya dan branch belum dipakai bersama:
+
+```bash
+git fetch origin
+git switch feature/PP-020-login
+git rebase origin/develop
+```
+
+Setelah rebase pada branch yang sudah pernah di-push, koordinasikan dengan tim sebelum memperbarui remote. Jangan menggunakan `git push --force` pada branch bersama; bila benar-benar diperlukan, gunakan `--force-with-lease` hanya atas persetujuan tim.
+
+### 18.11. Menangani merge conflict
+
+Jika Git memberi tahu ada conflict:
+
+1. Baca file yang konflik dan identifikasi bagian yang berubah pada kedua branch.
+2. Buka file, cari penanda `<<<<<<<`, `=======`, dan `>>>>>>>`.
+3. Gabungkan isi yang benar secara manual; jangan sekadar menghapus penanda tanpa memahami perubahan.
+4. Hapus seluruh penanda conflict dan pastikan kode/dokumentasi tetap utuh.
+5. Tandai file selesai dan jalankan test:
+
+```bash
+git status
+git add <file-yang-sudah-diperbaiki>
+```
+
+Untuk merge:
+
+```bash
+git commit
+```
+
+Untuk rebase:
+
+```bash
+git rebase --continue
+```
+
+Jika tidak yakin, batalkan operasi sebelum mengambil keputusan:
+
+```bash
+# Batalkan merge yang sedang berlangsung
+ git merge --abort
+
+# Atau batalkan rebase yang sedang berlangsung
+ git rebase --abort
+```
+
+Minta bantuan pemilik file/anggota terkait jika conflict menyangkut migration, aturan domain, permission, atau perubahan yang saling bertentangan. Jangan memilih salah satu versi secara membabi buta.
+
+### 18.12. Setelah PR di-merge
+
+Perbarui branch dasar lokal sebelum memulai task berikutnya:
+
+```bash
+git switch develop
+git pull origin develop
+```
+
+Jika tim tidak menggunakan `develop`, gunakan `main`. Hapus branch task lokal setelah yakin PR sudah ter-merge dan tidak diperlukan lagi:
+
+```bash
+git branch -d feature/PP-020-login
+```
+
+Branch remote dapat dihapus melalui Git hosting atau dengan perintah berikut jika kebijakan tim mengizinkan:
+
+```bash
+git push origin --delete feature/PP-020-login
+```
+
+Kemudian buat branch baru untuk task berikutnya dari branch dasar yang sudah diperbarui.
+
+### 18.13. Checklist singkat anggota sebelum mengirim PR
+
+- [ ] Saya mengerjakan task pada branch sendiri, bukan `main`/`develop`.
+- [ ] Branch dibuat dari branch dasar terbaru.
+- [ ] Perubahan hanya mencakup scope task terkait.
+- [ ] Tidak ada `.env`, credential, dump DB, lampiran, atau data pribadi yang ikut ter-stage.
+- [ ] Test relevan sudah dijalankan; hasil/keterbatasannya dicatat.
+- [ ] `git diff --check` tidak menunjukkan whitespace error.
+- [ ] Commit message mengikuti Conventional Commits dan mencantumkan ID task bila relevan.
+- [ ] Branch sudah di-push dan PR/MR dibuat ke target yang benar.
+- [ ] Deskripsi PR menjelaskan perubahan dan cara pengujian.
+
+**Catatan kebijakan tim:** pengelola repository perlu menetapkan URL clone, branch target PR (`develop` atau `main`), aturan jumlah approval, perlindungan branch, dan apakah merge menggunakan merge commit, squash, atau rebase. README ini menjelaskan alur umum; keputusan tersebut harus mengikuti konfigurasi repository yang benar-benar digunakan tim.
