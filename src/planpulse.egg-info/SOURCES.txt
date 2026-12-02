@@ -6,4 +6,5 @@ src/planpulse/__main__.py
 src/planpulse.egg-info/PKG-INFO
 src/planpulse.egg-info/SOURCES.txt
 src/planpulse.egg-info/dependency_links.txt
+src/planpulse.egg-info/requires.txt
 src/planpulse.egg-info/top_level.txt
