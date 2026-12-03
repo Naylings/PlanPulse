@@ -28,8 +28,9 @@ Fitur Versi 2 tidak dikerjakan pada fase ini: approval perubahan penting, koment
 |---|---|
 | Bahasa | Python 3.11+ (versi final dikunci di `pyproject.toml`/dokumentasi) |
 | Antarmuka | CLI / terminal interaktif |
-| Database | MariaDB |
-| Driver database | MariaDB Connector/Python (`mariadb`) |
+| Database | MySQL atau MariaDB, mengikuti database server yang digunakan melalui XAMPP/Laragon |
+| Database environment | XAMPP atau Laragon |
+| Driver database | Disesuaikan dengan jenis database server yang digunakan |
 | SQL | SQL langsung dengan parameter binding; tanpa ORM |
 | CLI entry point | `python -m planpulse` |
 | Testing | `unittest` bawaan Python |
@@ -277,9 +278,18 @@ Task di bawah diurutkan sebagai dependency. Setiap task sebaiknya menjadi issue 
 
 ### EPIC 1 — Database dan fondasi data
 
-- [ ] **PP-010 — Setup MariaDB lokal**
-  - Dokumentasikan pembuatan database, user aplikasi, charset `utf8mb4`, dan privilege minimum.
-  - Acceptance: koneksi berhasil dengan akun aplikasi non-root.
+- [x] **PP-010 — Setup database lokal melalui XAMPP/Laragon**
+  - Gunakan database MySQL/MariaDB yang tersedia melalui XAMPP atau Laragon.
+  - Dokumentasikan cara menjalankan database server.
+  - Buat database khusus PlanPulse dengan charset `utf8mb4`.
+  - Buat user aplikasi khusus dengan privilege minimum.
+  - Catat konfigurasi host, port, nama database, dan credential
+    pada file `.env`.
+  - Jangan menggunakan akun administrator/root sebagai akun aplikasi.
+  Acceptance:
+    - Database server berjalan melalui XAMPP/Laragon.
+    - Database PlanPulse berhasil dibuat.
+    - Aplikasi dapat terhubung menggunakan akun non-root.
 - [ ] **PP-011 — Database connection manager**
   - Implementasikan koneksi menggunakan MariaDB Connector/Python.
   - Tambahkan context manager untuk koneksi/cursor dan pengelolaan transaksi.
@@ -712,10 +722,24 @@ Bagian ini adalah panduan kerja Git untuk anggota yang baru bergabung. Panduan i
 Pastikan perangkat sudah memiliki:
 
 - Git.
-- Python sesuai versi yang ditetapkan tim di `pyproject.toml` (saat ini target Python 3.11+).
-- MariaDB Server lokal, jika task yang dikerjakan membutuhkan database.
+- Python sesuai versi yang ditetapkan tim (Python 3.11+).
+- XAMPP atau Laragon.
+- Database MySQL/MariaDB yang tersedia melalui XAMPP/Laragon.
 - Editor kode, misalnya VS Code.
-- Akses ke repository Git (GitHub/GitLab/server Git tim), termasuk izin untuk membuat branch dan Pull Request/Merge Request.
+- Akses ke repository Git tim.
+
+Database server harus dijalankan sebelum aplikasi PlanPulse melakukan
+operasi database.
+
+XAMPP:
+- Buka XAMPP Control Panel.
+- Jalankan service MySQL.
+- Pastikan status service berjalan.
+
+Laragon:
+- Buka Laragon.
+- Jalankan Start All atau jalankan service database.
+- Pastikan MySQL/MariaDB berjalan.
 
 Periksa instalasi:
 
