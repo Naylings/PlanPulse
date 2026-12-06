@@ -7,7 +7,7 @@ name = "planpulse"
 version = "0.1.0"
 description = "Event and Task Monitoring CLI System"
 requires-python = ">=3.11"
-dependencies = ["mariadb"]
+dependencies = ["mariadb", "numpy", "pandas"]
 
 [project.optional-dependencies]
 dev = []
