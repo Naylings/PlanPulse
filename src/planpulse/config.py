@@ -1,31 +1,23 @@
-"""PlanPulse CLI Constant Configuration (Version 1 - MVP).
-
-Constants: task status, task priorities, urgency levels, event status,
-escalation status, and report types.
-"""
+"""Konfigurasi konstan untuk PlanPulse CLI Versi 1 (MVP)."""
 
 from __future__ import annotations
 
-# Standard values for task status, priorities, urgency, event status,
-# escalation status, and report types
-STATUS_TASKS = ("Belum Mulai", "Sedang Dikerjakan", "Selesai", "Tertunda")
-PRIORITAS_TASKS = ("Rendah", "Sedang", "Tinggi")
+# Nilai baku untuk status tugas, prioritas, urgensi, status event, eskalasi, dan laporan
+STATUS_TUGAS = ("Belum Mulai", "Sedang Dikerjakan", "Selesai", "Tertunda")
+PRIORITAS_TUGAS = ("Rendah", "Sedang", "Tinggi")
 URGENSI_KENDALA = ("Rendah", "Sedang", "Tinggi")
 STATUS_EVENT = ("Persiapan", "Berjalan", "Selesai")
 STATUS_ESKALASI = ("Dilaporkan", "Ditindaklanjuti", "Dieskalasi", "Selesai")
 JENIS_LAPORAN = ("Progres", "Kendala", "Tugas Selesai")
 
-# Default hours threshold for marking a deadline as near
+# Batas hari untuk menandai deadline yang sudah dekat
 BATAS_HARI = 3
 
-# Default paths for log file and attachments directory
+# Lokasi default file log aktivitas dan folder lampiran
 LOG_PATH = "logs/app.log"
 ATTACHMENTS_DIR = "attachments"
 
-# Role-based access control matrix per README Section 4.
-# Each role maps to a dictionary of feature permissions (True = allowed, False = denied).
-# Per README Section 4 (lines 159-170), only IT_ADMIN manages accounts/roles;
-# PIC does not create/manage tasks (kelola_tugas is PM and KOORDINATOR only).
+# Matriks hak akses tiap role sesuai README bagian 4
 ROLE_PERMISSIONS = {
     "PM": {
         "dashboard": True,

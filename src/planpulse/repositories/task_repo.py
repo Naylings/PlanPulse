@@ -1,346 +1,376 @@
 """Repository untuk tabel tasks (D4 - Tugas) beserta relasi ke checklists dan attachments.
 
-Mengenkapsulasi semua operasi SQL ke tabel tasks dan entitas terkitas.
-Semua query menggunakan parameterized query dan function procedural dari database.
+Mengenkapsulasi semua operasi SQL ke tabel tasks dan entitas terkait.
+Semua query menggunakan parameterized query untuk keamanan.
 """
 
 from __future__ import annotations
 
-from src.planpulse.repositories.database import (
-    load_config, sambungkan, tutup_koneksi, select, execute_write, insert, update, delete
-)
+from src.planpulse.repositories.koneksi import KoneksiMariaDB
 
 
-def ambil_semua_tasks(config_path: str | None = None) -> list[tuple]:
-    """Ambil semua data tugas dengan detail lengkap.
-
-    Args:
-        config_path: Path ke file konfigurasi database.
-
-    Returns:
-        List of tuples dari tabel tasks beserta info pic dan status.
+def ambil_semua_tasks(koneksi: KoneksiMariaDB) -> list[tuple]:
+    """Ambil semua data tugas dengan detail PIC dan divisi."""
+    query = """
+        SELECT t.task_id, t.nama, t.deskripsi, t.event_id, t.division_id,
+               t.pic_id, t.deadline, t.prioritas, t.status,
+               u.nama AS pic_nama,
+               d.nama_divisi
+        FROM tasks t
+        LEFT JOIN users u ON t.pic_id = u.user_id
+        LEFT JOIN divisions d ON t.division_id = d.division_id
     """
-    config = load_config() if config_path is None else load_config(config_path)
-    conn = sambungkan(config)
-    try:
-        query = """
-            SELECT t.task_id, t.nama, t.deskripsi, t.event_id, t.division_id,
-                   t.pic_id, t.deadline, t.prioritas, t.status,
-                   u.nama AS pic_nama,
-                   d.nama_divisi
-            FROM tasks t
-            LEFT JOIN users u ON t.pic_id = u.user_id
-            LEFT JOIN divisions d ON t.division_id = d.division_id
-        """
-        return select(conn, query)
-    finally:
-        tutup_koneksi(conn)
+    return koneksi.select(query)
 
 
-def ambil_tasks_theo_event(config_path: str | None = None, event_id: str | None = None) -> list[tuple] | None:
-    """Ambil tugas berdasarkan event_id.
-
-    Args:
-        config_path: Path ke file konfigurasi database.
-        event_id: ID event.
-
-    Returns:
-        List of tuples tugas untuk event tertentu.
+def ambil_task_theo_id(koneksi: KoneksiMariaDB, task_id: str) -> tuple | None:
+    """Ambil satu detail tugas berdasarkan task_id."""
+    query = """
+        SELECT t.task_id, t.nama, t.deskripsi, t.event_id, t.division_id,
+               t.pic_id, t.deadline, t.prioritas, t.status,
+               u.nama AS pic_nama,
+               d.nama_divisi,
+               d.coordinator_id
+        FROM tasks t
+        LEFT JOIN users u ON t.pic_id = u.user_id
+        LEFT JOIN divisions d ON t.division_id = d.division_id
+        WHERE t.task_id = ?
+        LIMIT 1
     """
-    config = load_config() if config_path is None else load_config(config_path)
-    conn = sambungkan(config)
-    try:
-        query = """
-            SELECT t.task_id, t.nama, t.deskripsi, t.event_id, t.division_id,
-                   t.pic_id, t.deadline, t.prioritas, t.status,
-                   u.nama AS pic_nama,
-                   d.nama_divisi
-            FROM tasks t
-            LEFT JOIN users u ON t.pic_id = u.user_id
-            LEFT JOIN divisions d ON t.division_id = d.division_id
-            WHERE t.event_id = ?
-        """
-        results = select(conn, query, (event_id,))
-        return results if results else None
-    finally:
-        tutup_koneksi(conn)
+    results = koneksi.select(query, (task_id,))
+    return results[0] if results else None
 
 
-def ambil_tasks_theo_pic(config_path: str | None = None, pic_id: int | None = None) -> list[tuple] | None:
-    """Ambil tugas berdasarkan PIC.
-
-    Args:
-        config_path: Path ke file konfigurasi database.
-        pic_id: ID PIC.
-
-    Returns:
-        List of tuples tugas untuk PIC tertentu.
+def ambil_tasks_theo_event(koneksi: KoneksiMariaDB, event_id: str) -> list[tuple]:
+    """Ambil tugas berdasarkan event_id."""
+    query = """
+        SELECT t.task_id, t.nama, t.deskripsi, t.event_id, t.division_id,
+               t.pic_id, t.deadline, t.prioritas, t.status,
+               u.nama AS pic_nama,
+               d.nama_divisi
+        FROM tasks t
+        LEFT JOIN users u ON t.pic_id = u.user_id
+        LEFT JOIN divisions d ON t.division_id = d.division_id
+        WHERE t.event_id = ?
     """
-    config = load_config() if config_path is None else load_config(config_path)
-    conn = sambungkan(config)
-    try:
-        query = """
-            SELECT t.task_id, t.nama, t.deskripsi, t.event_id, t.division_id,
-                   t.deadline, t.prioritas, t.status,
-                   u.nama AS pic_nama,
-                   d.nama_divisi
-            FROM tasks t
-            LEFT JOIN users u ON t.pic_id = u.user_id
-            LEFT JOIN divisions d ON t.division_id = d.division_id
-            WHERE t.pic_id = ?
-        """
-        results = select(conn, query, (pic_id,))
-        return results if results else None
-    finally:
-        tutup_koneksi(conn)
+    return koneksi.select(query, (event_id,))
 
 
-def ambil_tasks_theo_divisi(config_path: str | None = None, division_id: str | None = None) -> list[tuple] | None:
-    """Ambil tugas berdasarkan division_id.
-
-    Args:
-        config_path: Path ke file konfigurasi database.
-        division_id: ID divisi.
-
-    Returns:
-        List of tuples tugas untuk divisi tertentu.
+def ambil_tasks_theo_pic(koneksi: KoneksiMariaDB, pic_id: int) -> list[tuple]:
+    """Ambil tugas berdasarkan PIC."""
+    query = """
+        SELECT t.task_id, t.nama, t.deskripsi, t.event_id, t.division_id,
+               t.deadline, t.prioritas, t.status,
+               u.nama AS pic_nama,
+               d.nama_divisi
+        FROM tasks t
+        LEFT JOIN users u ON t.pic_id = u.user_id
+        LEFT JOIN divisions d ON t.division_id = d.division_id
+        WHERE t.pic_id = ?
     """
-    config = load_config() if config_path is None else load_config(config_path)
-    conn = sambungkan(config)
-    try:
-        query = """
-            SELECT t.task_id, t.nama, t.deskripsi, t.event_id, t.division_id,
-                   t.pic_id, t.deadline, t.prioritas, t.status,
-                   u.nama AS pic_nama,
-                   d.nama_divisi
-            FROM tasks t
-            LEFT JOIN users u ON t.pic_id = u.user_id
-            LEFT JOIN divisions d ON t.division_id = d.division_id
-            WHERE t.division_id = ?
-        """
-        results = select(conn, query, (division_id,))
-        return results if results else None
-    finally:
-        tutup_koneksi(conn)
+    return koneksi.select(query, (pic_id,))
 
 
-def tambah_task(config_path: str | None = None, task_id: str | None = None, nama: str | None = None,
-                deskripsi: str | None = None, event_id: str | None = None, division_id: str | None = None,
-                pic_id: int | None = None, deadline: str | None = None, prioritas: str | None = None,
-                status: str | None = "Belum Mulai") -> int:
-    """Tambah tugas baru ke database.
-
-    Args:
-        config_path: Path ke file konfigurasi database.
-        task_id: ID tugas unik.
-        nama: Nama tugas.
-        deskripsi: Deskripsi tugas.
-        event_id: ID event.
-        division_id: ID divisi.
-        pic_id: ID PIC (user).
-        deadline: Tanggal deadline.
-        prioritas: Prioritas (Rendah, Sedang, Tinggi).
-        status: Status (Belum Mulai, Sedang Dikerjakan, Selesai, Tertunda).
-
-    Returns:
-        Jumlah baris yang terpengaruh.
+def ambil_tasks_theo_divisi(koneksi: KoneksiMariaDB, division_id: str) -> list[tuple]:
+    """Ambil tugas berdasarkan division_id."""
+    query = """
+        SELECT t.task_id, t.nama, t.deskripsi, t.event_id, t.division_id,
+               t.pic_id, t.deadline, t.prioritas, t.status,
+               u.nama AS pic_nama,
+               d.nama_divisi
+        FROM tasks t
+        LEFT JOIN users u ON t.pic_id = u.user_id
+        LEFT JOIN divisions d ON t.division_id = d.division_id
+        WHERE t.division_id = ?
     """
-    config = load_config() if config_path is None else load_config(config_path)
-    conn = sambungkan(config)
-    try:
-        query = (
-            "INSERT INTO tasks (task_id, nama, deskripsi, event_id, division_id, pic_id, deadline, "
-            "prioritas, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-        )
-        params = (task_id, nama, deskripsi, event_id, division_id, pic_id, deadline, prioritas, status)
-        return execute_write(conn, query, params)
-    finally:
-        tutup_koneksi(conn)
+    return koneksi.select(query, (division_id,))
 
 
-def ubah_task(config_path: str | None = None, task_id: str | None = None, nama: str | None = None,
-              deskripsi: str | None = None, prioritas: str | None = None,
-              status: str | None = None) -> int:
-    """Update data tugas.
+def rekap_jumlah_status_tasks(
+    koneksi: KoneksiMariaDB, division_id: str | None = None
+) -> list[tuple]:
+    """Hitung jumlah tugas per status, opsional dibatasi satu divisi."""
+    query = "SELECT status, COUNT(*) as jlh FROM tasks"
+    params: list[object] = []
+    if division_id is not None:
+        query += " WHERE division_id = ?"
+        params.append(division_id)
+    query += " GROUP BY status"
+    return koneksi.select(query, tuple(params) if params else None)
 
-    Args:
-        config_path: Path ke file konfigurasi database.
-        task_id: ID tugas yang akan diupdate.
-        nama: Nama baru (opsional).
-        deskripsi: Deskripsi baru (opsional).
-        prioritas: Prioritas baru (opsional).
-        status: Status baru (opsional).
 
-    Returns:
-        Jumlah baris yang terpengaruh.
+def rekap_status_per_divisi(
+    koneksi: KoneksiMariaDB, division_id: str | None = None
+) -> list[tuple]:
+    """Hitung jumlah tugas per divisi dan status."""
+    query = """
+        SELECT d.nama_divisi, t.status, COUNT(*) as jlh
+        FROM tasks t
+        JOIN divisions d ON t.division_id = d.division_id
     """
-    config = load_config() if config_path is None else load_config(config_path)
-    conn = sambungkan(config)
-    try:
-        updates = []
-        params = []
-
-        if nama is not None:
-            updates.append("nama = ?")
-            params.append(nama)
-        if deskripsi is not None:
-            updates.append("deskripsi = ?")
-            params.append(deskripsi)
-        if prioritas is not None:
-            updates.append("prioritas = ?")
-            params.append(prioritas)
-        if status is not None:
-            updates.append("status = ?")
-            params.append(status)
-
-        if not updates:
-            return 0
-
-        query = f"UPDATE tasks SET {', '.join(updates)} WHERE task_id = ?"
-        params.append(task_id)
-        return execute_write(conn, query, params)
-    finally:
-        tutup_koneksi(conn)
+    params: list[object] = []
+    if division_id is not None:
+        query += " WHERE t.division_id = ?"
+        params.append(division_id)
+    query += " GROUP BY d.nama_divisi, t.status"
+    return koneksi.select(query, tuple(params) if params else None)
 
 
-def hapus_task(config_path: str | None = None, task_id: str | None = None) -> int:
-    """Hapus tugas dari database.
-
-    Args:
-        config_path: Path ke file konfigurasi database.
-        task_id: ID tugas.
-
-    Returns:
-        Jumlah baris yang terhapus.
+def filter_tasks_repo(
+    koneksi: KoneksiMariaDB,
+    event_id: str | None = None,
+    division_id: str | None = None,
+    pic_id: str | int | None = None,
+    status: str | None = None,
+    mulai_tgl: str | None = None,
+    akhir_tgl: str | None = None,
+) -> list[tuple]:
+    """Filter tugas berdasarkan kombinasi kriteria."""
+    query = """
+        SELECT t.task_id, t.nama, t.deadline, t.prioritas, t.status,
+               u.nama AS pic_nama, d.nama_divisi
+        FROM tasks t
+        LEFT JOIN users u ON t.pic_id = u.user_id
+        LEFT JOIN divisions d ON t.division_id = d.division_id
+        WHERE 1=1
     """
-    config = load_config() if config_path is None else load_config(config_path)
-    conn = sambungkan(config)
-    try:
-        query = "DELETE FROM tasks WHERE task_id = ?"
-        return execute_write(conn, query, (task_id,))
-    finally:
-        tutup_koneksi(conn)
+    params: list[object] = []
+
+    if event_id is not None:
+        query += " AND t.event_id = ?"
+        params.append(event_id)
+    if division_id is not None:
+        query += " AND t.division_id = ?"
+        params.append(division_id)
+    if pic_id is not None:
+        query += " AND t.pic_id = ?"
+        params.append(pic_id)
+    if status is not None:
+        query += " AND t.status = ?"
+        params.append(status)
+    if mulai_tgl is not None:
+        query += " AND t.deadline >= ?"
+        params.append(mulai_tgl)
+    if akhir_tgl is not None:
+        query += " AND t.deadline <= ?"
+        params.append(akhir_tgl)
+
+    return koneksi.select(query, tuple(params) if params else None)
 
 
-def ambil_checklist_theo_task(config_path: str | None = None, task_id: str | None = None) -> list[tuple]:
-    """Ambil checklist untuk tugas tertentu.
+def cari_tasks_theo_kriteria(
+    koneksi: KoneksiMariaDB,
+    kriteria: str,
+    nilai: str,
+    division_id: str | None = None,
+) -> list[tuple]:
+    """Cari tugas menurut id, nama, pic, atau status."""
+    base = "SELECT task_id, nama, deadline, prioritas, status FROM tasks WHERE "
+    params: list[object] = []
 
-    Args:
-        config_path: Path ke file konfigurasi database.
-        task_id: ID tugas.
+    if kriteria == "id":
+        base += "task_id = ?"
+        params.append(nilai)
+    elif kriteria == "nama":
+        base += "nama LIKE ?"
+        params.append(f"%{nilai}%")
+    elif kriteria == "pic":
+        base += "pic_id = ?"
+        params.append(nilai)
+    elif kriteria == "status":
+        base += "status = ?"
+        params.append(nilai)
+    else:
+        return []
 
-    Returns:
-        List of tuples checklist.
+    if division_id is not None:
+        base += " AND division_id = ?"
+        params.append(division_id)
+
+    return koneksi.select(base, tuple(params))
+
+
+def ambil_tasks_untuk_sortir(
+    koneksi: KoneksiMariaDB,
+    event_id: str | None = None,
+    division_id: str | None = None,
+) -> list[tuple]:
+    """Ambil tugas beserta nama PIC dan divisi untuk kebutuhan sorting."""
+    query = """
+        SELECT t.task_id, t.nama, t.deadline, t.prioritas, t.status,
+               u.nama AS pic_nama, d.nama_divisi
+        FROM tasks t
+        LEFT JOIN users u ON t.pic_id = u.user_id
+        LEFT JOIN divisions d ON t.division_id = d.division_id
+        WHERE 1=1
     """
-    config = load_config() if config_path is None else load_config(config_path)
-    conn = sambungkan(config)
-    try:
-        query = "SELECT checklist_id, item, selesai FROM task_checklists WHERE task_id = ?"
-        return select(conn, query, (task_id,))
-    finally:
-        tutup_koneksi(conn)
+    params: list[object] = []
+    if event_id is not None:
+        query += " AND t.event_id = ?"
+        params.append(event_id)
+    if division_id is not None:
+        query += " AND t.division_id = ?"
+        params.append(division_id)
+
+    return koneksi.select(query, tuple(params) if params else None)
 
 
-def tambah_checklist(config_path: str | None = None, task_id: str | None = None, item: str | None = None,
-                     selesai: bool | None = None) -> int:
-    """Tambah checklist item untuk tugas.
-
-    Args:
-        config_path: Path ke file konfigurasi database.
-        task_id: ID tugas.
-        item: Item checklist.
-        selesai: Sudah selesai (default False).
-
-    Returns:
-        Jumlah baris yang terpengaruh.
+def ambil_tasks_kritis(
+    koneksi: KoneksiMariaDB,
+    user_id: int | None = None,
+    division_id: str | None = None,
+    batas_hari: int = 3,
+) -> list[tuple]:
+    """Ambil tugas belum selesai yang terlambat atau deadline dalam batas hari."""
+    query = """
+        SELECT t.task_id, t.nama, t.deadline, d.nama_divisi,
+               u.nama AS pic_nama, t.pic_id
+        FROM tasks t
+        JOIN divisions d ON t.division_id = d.division_id
+        JOIN users u ON t.pic_id = u.user_id
+        WHERE t.status != 'Selesai'
+          AND t.deadline <= DATE_ADD(CURDATE(), INTERVAL ? DAY)
     """
-    config = load_config() if config_path is None else load_config(config_path)
-    conn = sambungkan(config)
-    try:
-        query = "INSERT INTO task_checklists (task_id, item, selesai) VALUES (?, ?, ?)"
-        params = (task_id, item, selesai)
-        return execute_write(conn, query, params)
-    finally:
-        tutup_koneksi(conn)
+    params: list[object] = [batas_hari]
+    if user_id is not None:
+        query += " AND t.pic_id = ?"
+        params.append(user_id)
+    if division_id is not None:
+        query += " AND t.division_id = ?"
+        params.append(division_id)
+    query += " ORDER BY t.deadline ASC"
+    return koneksi.select(query, tuple(params))
 
 
-def ubah_checklist(config_path: str | None = None, checklist_id: int | None = None, selesai: bool | None = None) -> int:
-    """Update status checklist item.
-
-    Args:
-        config_path: Path ke file konfigurasi database.
-        checklist_id: ID checklist.
-        selesai: Status selesai.
-
-    Returns:
-        Jumlah baris yang terpengaruh.
+def ambil_progres_tasks_laporan(koneksi: KoneksiMariaDB) -> list[tuple]:
+    """Ambil ringkasan tugas untuk laporan progres."""
+    query = """
+        SELECT t.task_id, t.nama, t.status, d.nama_divisi,
+               u.nama AS pic_nama
+        FROM tasks t
+        LEFT JOIN divisions d ON t.division_id = d.division_id
+        LEFT JOIN users u ON t.pic_id = u.user_id
     """
-    config = load_config() if config_path is None else load_config(config_path)
-    conn = sambungkan(config)
-    try:
-        query = "UPDATE task_checklists SET selesai = ? WHERE checklist_id = ?"
-        return execute_write(conn, query, (selesai, checklist_id))
-    finally:
-        tutup_koneksi(conn)
+    return koneksi.select(query)
 
 
-def ambil_attachment_theo_task(config_path: str | None = None, task_id: str | None = None) -> list[tuple]:
-    """Ambil lampiran untuk tugas tertentu.
-
-    Args:
-        config_path: Path ke file konfigurasi database.
-        task_id: ID tugas.
-
-    Returns:
-        List of tuples lampiran.
-    """
-    config = load_config() if config_path is None else load_config(config_path)
-    conn = sambungkan(config)
-    try:
-        query = "SELECT attachment_id, nama_file, path, diunggah_oleh, diunggah_pada FROM task_attachments WHERE task_id = ?"
-        return select(conn, query, (task_id,))
-    finally:
-        tutup_koneksi(conn)
-
-
-def tambah_attachment(config_path: str | None = None, task_id: str | None = None, nama_file: str | None = None,
-                      path: str | None = None, diunggah_oleh: int | None = None) -> int:
-    """Tambah lampiran untuk tugas.
-
-    Args:
-        config_path: Path ke file konfigurasi database.
-        task_id: ID tugas.
-        nama_file: Nama file lampiran.
-        path: Path file di disk.
-        diunggah_oleh: ID pengguna yang mengunggah.
-
-    Returns:
-        Jumlah baris yang terpengaruh.
-    """
-    config = load_config() if config_path is None else load_config(config_path)
-    conn = sambungkan(config)
-    try:
-        query = "INSERT INTO task_attachments (task_id, nama_file, path, diunggah_oleh, diunggah_pada) VALUES (?, ?, ?, ?, NOW())"
-        params = (task_id, nama_file, path, diunggah_oleh)
-        return execute_write(conn, query, params)
-    finally:
-        tutup_koneksi(conn)
+def tambah_task(
+    koneksi: KoneksiMariaDB,
+    task_id: str,
+    nama: str,
+    deskripsi: str,
+    event_id: str,
+    division_id: str,
+    pic_id: int,
+    deadline: str,
+    prioritas: str,
+    status: str = "Belum Mulai",
+) -> int:
+    """Tambah tugas baru ke database."""
+    query = (
+        "INSERT INTO tasks (task_id, nama, deskripsi, event_id, division_id, pic_id, deadline, "
+        "prioritas, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    )
+    params = (
+        task_id,
+        nama,
+        deskripsi,
+        event_id,
+        division_id,
+        pic_id,
+        deadline,
+        prioritas,
+        status,
+    )
+    return koneksi.insert(query, params)
 
 
-def hapus_attachment(config_path: str | None = None, attachment_id: int | None = None) -> int:
-    """Hapus lampiran berdasarkan ID.
+def ubah_task(
+    koneksi: KoneksiMariaDB,
+    task_id: str,
+    nama: str | None = None,
+    deskripsi: str | None = None,
+    prioritas: str | None = None,
+    status: str | None = None,
+) -> int:
+    """Update data tugas."""
+    updates: list[str] = []
+    params: list[object] = []
 
-    Args:
-        config_path: Path ke file konfigurasi database.
-        attachment_id: ID attachment.
+    if nama is not None:
+        updates.append("nama = ?")
+        params.append(nama)
+    if deskripsi is not None:
+        updates.append("deskripsi = ?")
+        params.append(deskripsi)
+    if prioritas is not None:
+        updates.append("prioritas = ?")
+        params.append(prioritas)
+    if status is not None:
+        updates.append("status = ?")
+        params.append(status)
 
-    Returns:
-        Jumlah baris yang terhapus.
-    """
-    config = load_config() if config_path is None else load_config(config_path)
-    conn = sambungkan(config)
-    try:
-        query = "DELETE FROM task_attachments WHERE attachment_id = ?"
-        return execute_write(conn, query, (attachment_id,))
-    finally:
-        tutup_koneksi(conn)
+    if not updates:
+        return 0
+
+    query = f"UPDATE tasks SET {', '.join(updates)} WHERE task_id = ?"
+    params.append(task_id)
+    return koneksi.update(query, tuple(params))
+
+
+def hapus_task(koneksi: KoneksiMariaDB, task_id: str) -> int:
+    """Hapus tugas dari database (checklist dan lampiran ikut terhapus CASCADE)."""
+    query = "DELETE FROM tasks WHERE task_id = ?"
+    return koneksi.delete(query, (task_id,))
+
+
+def ambil_checklist_theo_task(koneksi: KoneksiMariaDB, task_id: str) -> list[tuple]:
+    """Ambil checklist untuk tugas tertentu."""
+    query = "SELECT checklist_id, item, selesai FROM task_checklists WHERE task_id = ?"
+    return koneksi.select(query, (task_id,))
+
+
+def tambah_checklist(
+    koneksi: KoneksiMariaDB, task_id: str, item: str, selesai: bool = False
+) -> int:
+    """Tambah checklist item untuk tugas."""
+    query = "INSERT INTO task_checklists (task_id, item, selesai) VALUES (?, ?, ?)"
+    return koneksi.insert(query, (task_id, item, selesai))
+
+
+def ubah_checklist(
+    koneksi: KoneksiMariaDB, checklist_id: int, selesai: bool
+) -> int:
+    """Update status selesai pada checklist item."""
+    query = "UPDATE task_checklists SET selesai = ? WHERE checklist_id = ?"
+    return koneksi.update(query, (selesai, checklist_id))
+
+
+def ambil_attachment_theo_task(koneksi: KoneksiMariaDB, task_id: str) -> list[tuple]:
+    """Ambil lampiran untuk tugas tertentu."""
+    query = (
+        "SELECT attachment_id, nama_file, path, diunggah_oleh, diunggah_pada "
+        "FROM task_attachments WHERE task_id = ?"
+    )
+    return koneksi.select(query, (task_id,))
+
+
+def tambah_attachment(
+    koneksi: KoneksiMariaDB,
+    task_id: str,
+    nama_file: str,
+    path: str,
+    diunggah_oleh: int,
+) -> int:
+    """Tambah lampiran untuk tugas."""
+    query = (
+        "INSERT INTO task_attachments (task_id, nama_file, path, diunggah_oleh, diunggah_pada) "
+        "VALUES (?, ?, ?, ?, NOW())"
+    )
+    return koneksi.insert(query, (task_id, nama_file, path, diunggah_oleh))
+
+
+def hapus_attachment(koneksi: KoneksiMariaDB, attachment_id: int) -> int:
+    """Hapus lampiran berdasarkan ID."""
+    query = "DELETE FROM task_attachments WHERE attachment_id = ?"
+    return koneksi.delete(query, (attachment_id,))
