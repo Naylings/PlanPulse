@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional
 
 from planpulse.database import KoneksiMariaDB, load_config
 
@@ -55,7 +54,7 @@ def insert_issue(issue: Issue, config_path: str | None = None) -> int:
     return 0
 
 
-def get_issues_by_task(task_id: str, config_path: str | None = None) -> List[tuple]:
+def get_issues_by_task(task_id: str, config_path: str | None = None) -> list[tuple]:
     """Ambil semua issue untuk tugas tertentu.
 
     Args:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional
 
 from planpulse.database import KoneksiMariaDB, load_config
 
@@ -14,7 +13,7 @@ class Division:
     division_id: str
     event_id: str
     division_name: str
-    coordinator: Optional[str] = None
+    coordinator: str | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -50,7 +49,7 @@ def insert_division(div: Division, config_path: str | None = None) -> int:
     return 0
 
 
-def get_divisions_by_event(event_id: str, config_path: str | None = None) -> List[tuple]:
+def get_divisions_by_event(event_id: str, config_path: str | None = None) -> list[tuple]:
     """Ambil divisi berdasarkan event_id.
 
     Args:
