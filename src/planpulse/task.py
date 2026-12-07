@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pandas as pd
+
 from dataclasses import dataclass
 
 from planpulse.database import KoneksiMariaDB, load_config
@@ -163,5 +165,54 @@ def update_task_priority(
     try:
         query = "UPDATE tasks SET priority = ? WHERE task_id = ?"
         return db.update(query, (new_priority, task_id))
+    finally:
+        db.tutup_koneksi()
+
+
+def tampilkan_tugas(event_id: str, config_path: str | None = None) -> None:
+    """Menampilkan daftar tugas dalam tabel pandas yang rapi.
+
+    Args:
+        event_id: ID event untuk filter tugas.
+        config_path: Path ke file konfigurasi database.
+
+    Fitur:
+        - Menggunakan pandas DataFrame untuk format tabel yang terstruktur
+        - Menampilkan kolom: ID, Nama Tugas, PIC, Deadline, Priority, Status
+        - Filter otomatis berdasarkan event_id
+        - Ringkasan statistik status tugas
+    """
+    db = _with_db(config_path)
+    if db is None:
+        print("Koneksi database gagal. Tidak dapat menampilkan tugas.")
+        return
+
+    try:
+        query = "SELECT * FROM tasks WHERE event_id = ?"
+        results = db.select(query, (event_id,))
+
+        if not results:
+            print(f"Tidak ada tugas untuk event {event_id}.")
+            return
+
+        # Konversi ke DataFrame pandas untuk tampilan rapi
+        df = pd.DataFrame(results, columns=[
+            "task_id", "event_id", "division_id", "task_name",
+            "pic", "deadline", "priority", "status"
+        ])
+
+        print(f"\n=== Daftar Tugas untuk Event {event_id} ===")
+        print(df.to_string(index=False))
+
+        # Ringkasan statistik
+        total = len(df)
+        selesai = len(df[df["status"] == "Selesai"])
+        berjalan = len(df[df["status"] == "Proses"])
+        belum = len(df[df["status"] == "Belum Mulai"])
+        tertunda = len(df[df["status"] == "Tertunda"])
+
+        print(f"\nRingkasan: Total={total} | Selesai={selesai} | "
+              f"Berjalan={berjalan} | Belum={belum} | Tertunda={tertunda}")
+
     finally:
         db.tutup_koneksi()
