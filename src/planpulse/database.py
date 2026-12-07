@@ -1,4 +1,4 @@
-"""Modul koneksi dan operasi CRUD dasar ke MariaDB."""
+"""Database connection and basic CRUD operations for MariaDB."""
 
 from __future__ import annotations
 
