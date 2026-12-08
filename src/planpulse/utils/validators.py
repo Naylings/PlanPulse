@@ -155,7 +155,7 @@ def validasi_urgensi(
 def validasi_status_tugas(
     status: str | None = None,
     tuple_baku: tuple[str, ...] = (
-        "Belum Mulai",
+        "Belum Dimulai",
         "Sedang Dikerjakan",
         "Selesai",
         "Tertunda",

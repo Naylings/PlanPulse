@@ -5,7 +5,7 @@ Mengenkapsulasi semua operasi SQL ke tabel change_history.
 
 from __future__ import annotations
 
-from src.planpulse.repositories.koneksi import KoneksiMariaDB
+from planpulse.repositories.koneksi import KoneksiMariaDB
 
 
 def ambil_semua_history(koneksi: KoneksiMariaDB) -> list[tuple]:

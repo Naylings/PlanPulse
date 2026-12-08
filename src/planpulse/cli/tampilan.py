@@ -4,24 +4,24 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from src.planpulse.config import (
+from planpulse.config import (
     JENIS_LAPORAN,
     PRIORITAS_TUGAS,
     STATUS_EVENT,
     STATUS_TUGAS,
     URGENSI_KENDALA,
 )
-from src.planpulse.repositories.koneksi import KoneksiMariaDB
-from src.planpulse.services.laporan import ekspor_csv, ekspor_pdf, susun_laporan
-from src.planpulse.services.monitoring import cari_tugas, filter_tugas, sortir_tugas
-from src.planpulse.services.notifikasi import (
+from planpulse.repositories.koneksi import KoneksiMariaDB
+from planpulse.services.laporan import ekspor_csv, ekspor_pdf, susun_laporan
+from planpulse.services.monitoring import cari_tugas, filter_tugas, sortir_tugas
+from planpulse.services.notifikasi import (
     buat_notifikasi_deadline,
     notifikasi_belum_dibaca,
     semua_notifikasi,
     tandai_notifikasi_dibaca,
 )
-from src.planpulse.services.status_kendala import ubah_status_tugas
-from src.planpulse.services.tugas import daftar_checklist, daftar_lampiran, detail_tugas
+from planpulse.services.status_kendala import ubah_status_tugas
+from planpulse.services.tugas import daftar_checklist, daftar_lampiran, detail_tugas
 
 
 def cetak_judul(judul: str) -> None:

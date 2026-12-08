@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from src.planpulse.cli.tampilan import (
+from planpulse.cli.tampilan import (
     alur_notifikasi,
     alur_update_status_tugas,
     cetak_gagal,
@@ -17,8 +17,8 @@ from src.planpulse.cli.tampilan import (
     pilih_urgensi,
     tampilkan_detail_tugas,
 )
-from src.planpulse.repositories.koneksi import KoneksiMariaDB
-from src.planpulse.services import status_kendala, tugas
+from planpulse.repositories.koneksi import KoneksiMariaDB
+from planpulse.services import status_kendala, tugas
 
 
 def _ambil_detail_tugas(koneksi: KoneksiMariaDB, task_id: str) -> tuple | None:
@@ -168,4 +168,4 @@ def jalankan_menu_pic(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None:
         elif pilih == 4:
             _alur_lapor_kendala(koneksi, user)
         elif pilih == 5:
-            alur_notifikasi(koneksi, user)
+            alur_notifikasi(koneksi, user)

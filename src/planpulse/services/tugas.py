@@ -6,9 +6,10 @@ referencing DFD Processes 2.2 (Manage Tasks & PIC) and 2.3 (Display Task List).
 
 from __future__ import annotations
 
-from src.planpulse.config import ROLE_PERMISSIONS
-from src.planpulse.repositories.task_repo import (
+from planpulse.config import ROLE_PERMISSIONS
+from planpulse.repositories.task_repo import (
     ambil_attachment_theo_task,
+    ambil_task_theo_id,
     ambil_checklist_theo_task,
     ambil_semua_tasks,
     ambil_tasks_theo_divisi,
@@ -20,10 +21,10 @@ from src.planpulse.repositories.task_repo import (
     tambah_task,
     ubah_task,
 )
-from src.planpulse.repositories.task_repo import (
+from planpulse.repositories.task_repo import (
     tambah_checklist as repo_tambah_checklist,
 )
-from src.planpulse.repositories.task_repo import (
+from planpulse.repositories.task_repo import (
     ubah_checklist as repo_ubah_checklist,
 )
 
@@ -38,7 +39,7 @@ def buat_tugas(
     pic_id: int,
     deadline,
     prioritas: str,
-    status: str = "Belum Mulai",
+    status: str = "Belum Dimulai",
 ) -> int:
     """Buat tugas SOP baru.
 
@@ -103,6 +104,17 @@ def ubah_tugas(
 def hapus_tugas(koneksi, task_id: str) -> int:
     """Hapus tugas berdasarkan ID."""
     return hapus_task(koneksi, task_id)
+
+
+def detail_tugas(koneksi, task_id: str) -> tuple | None:
+    """Ambil detail lengkap satu tugas (FR-06, DFD 2.3).
+
+    Returns:
+        Tuple (task_id, nama, deskripsi, event_id, division_id, pic_id, deadline,
+        prioritas, status, pic_nama, nama_divisi, coordinator_id), atau None
+        bila tugas tidak ditemukan.
+    """
+    return ambil_task_theo_id(koneksi, task_id)
 
 
 def daftar_semua_tugas(koneksi) -> list[tuple]:

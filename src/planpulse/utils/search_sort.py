@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import numpy as np
+
 
 def linear_search_keyword(data: list[Any], keyword: str) -> int | None:
     """Linear search kata kunci pada data.
@@ -103,10 +105,39 @@ def insertion_sort_data(
     return hasil
 
 
+def urutkan_dengan_argsort(
+    data: list[dict[str, Any]], key: str, reverse: bool = False
+) -> list[dict[str, Any]]:
+    """Sortir data memakai numpy.argsort (pembanding insertion_sort_data).
+
+    np.argsort mengembalikan urutan indeks yang akan mengurutkan array. Dengan
+    kind="stable", elemen bernilai sama tetap pada urutan semula, sama seperti
+    insertion sort, sehingga hasil kedua fungsi harus identik.
+
+    Args:
+        data: List of dictionaries yang akan disortir.
+        key: Kunci dictionary untuk disortir.
+        reverse: Jika True, urutan menurun (elemen sama tetap urutan semula).
+
+    Returns:
+        List of dictionaries baru yang sudah disortir.
+    """
+    if not data:
+        return []
+    nilai = np.array([d.get(key) for d in data], dtype=object)
+    if reverse:
+        # argsort stabil pada array terbalik, lalu dibalik, menjaga urutan seri
+        n = len(data)
+        urutan = (n - 1) - np.argsort(nilai[::-1], kind="stable")[::-1]
+    else:
+        urutan = np.argsort(nilai, kind="stable")
+    return [data[int(i)] for i in urutan]
+
+
 def cek_urutan_status(status: str) -> int:
     """Kembalikan prioritas urutan status untuk sorting kustom.
 
-    Urutan kustom: Belum Mulai < Sedang Dikerjakan < Selesai < Tertunda
+    Urutan kustom: Belum Dimulai < Sedang Dikerjakan < Selesai < Tertunda
     Fungsi ini digunakan oleh layer services untuk mengurutkan status.
 
     Args:
@@ -115,5 +146,5 @@ def cek_urutan_status(status: str) -> int:
     Returns:
         Urutan numerik status.
     """
-    urutan = {"Belum Mulai": 1, "Sedang Dikerjakan": 2, "Selesai": 3, "Tertunda": 4}
+    urutan = {"Belum Dimulai": 1, "Sedang Dikerjakan": 2, "Selesai": 3, "Tertunda": 4}
     return urutan.get(status, 0)

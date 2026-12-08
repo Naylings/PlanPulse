@@ -2,20 +2,20 @@
 
 from __future__ import annotations
 
-from src.planpulse.cli.menu_admin import jalankan_menu_admin
-from src.planpulse.cli.menu_it import jalankan_menu_it
-from src.planpulse.cli.menu_koordinator import jalankan_menu_koordinator
-from src.planpulse.cli.menu_pic import jalankan_menu_pic
-from src.planpulse.cli.menu_pm import jalankan_menu_pm
-from src.planpulse.cli.tampilan import (
+from planpulse.cli.menu_admin import jalankan_menu_admin
+from planpulse.cli.menu_it import jalankan_menu_it
+from planpulse.cli.menu_koordinator import jalankan_menu_koordinator
+from planpulse.cli.menu_pic import jalankan_menu_pic
+from planpulse.cli.menu_pm import jalankan_menu_pm
+from planpulse.cli.tampilan import (
     cetak_gagal,
     cetak_menu,
     minta_pilihan,
     minta_teks,
     tampilkan_notifikasi_login,
 )
-from src.planpulse.repositories.koneksi import KoneksiMariaDB, load_config
-from src.planpulse.services.auth import login
+from planpulse.repositories.koneksi import KoneksiMariaDB, load_config
+from planpulse.services.auth import login
 
 
 def _proses_login(koneksi: KoneksiMariaDB) -> dict | None:

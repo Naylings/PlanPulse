@@ -18,3 +18,8 @@ ruff_cache/
 # OS
 .DS_Store
 Thumbs.db
+# Runtime data (README PP-003)
+logs/
+attachments/
+data/exports/
+*.egg-info/

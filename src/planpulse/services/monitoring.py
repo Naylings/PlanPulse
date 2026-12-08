@@ -1,102 +1,142 @@
-"""Modul monitoring dashboard & tracking (Proses 4.1 s.d. 4.4) untuk PlanPulse Versi 1 (MF).
+"""Modul monitoring: dashboard, filter/cari/sortir, tugas kritis (Proses 4.1 s.d. 4.3).
 
-Menyediakan fungsi dashboard progres, searching/sorting tugas,
-periksa deadline kritis, dan tampilkan notifikasi.
-Referensi DFD: Proses 4.1 s.d. 4.4
+Perhitungan progres dan deadline memakai array NumPy (FR-01, FR-08); pencarian dan
+pengurutan memakai algoritma buatan sendiri di utils/search_sort.py (FR-02).
+Seluruh SQL berada di repositories/ (aturan lapisan README bagian 3).
+
+Pembatasan divisi (README bagian 4): KOORDINATOR hanya melihat divisinya, sehingga
+fungsi di sini menerima ``division_id`` opsional. PM/ADMIN memanggilnya tanpa divisi.
 """
 
 from __future__ import annotations
 
+from datetime import date
+
+import numpy as np
 import pandas as pd
 
-from src.planpulse.repositories.task_repo import ambil_tasks_theo_event
-from src.planpulse.services.status_kendala import cek_tugas_kritis
-from src.planpulse.utils.validators import validasi_status_tugas
+from planpulse.config import BATAS_HARI, STATUS_TUGAS
+from planpulse.repositories.task_repo import (
+    ambil_status_divisi_tasks,
+    ambil_status_tasks,
+    ambil_tasks_kritis,
+    ambil_tasks_theo_event,
+    ambil_tasks_untuk_sortir,
+    cari_tasks_theo_kriteria,
+    filter_tasks_repo,
+)
+from planpulse.utils.search_sort import (
+    binary_search_id,
+    cek_urutan_status,
+    insertion_sort_data,
+    linear_search_keyword,
+    urutkan_dengan_argsort,
+)
+from planpulse.utils.validators import validasi_status_tugas
+
+# Kolom hasil sortir_tugas (dipakai CLI untuk mencetak tabel)
+_KOLOM_SORTIR = ["task_id", "nama", "deadline", "priority", "status", "pic", "divisi"]
+_URUTAN_PRIORITAS = {"Tinggi": 3, "Sedang": 2, "Rendah": 1}
 
 
-def hitung_progres_total(koneksi) -> dict:
-    """Hitung progres keseluruhan tugas.
+def _hitung_status(status: np.ndarray) -> dict[str, int]:
+    """Hitung jumlah tugas per status baku dengan np.unique (FR-01)."""
+    dasar = {s: 0 for s in STATUS_TUGAS}
+    if status.size:
+        label, jumlah = np.unique(status, return_counts=True)
+        for nama, n in zip(label, jumlah):
+            if str(nama) in dasar:
+                dasar[str(nama)] = int(n)
+    return dasar
 
-    Returns:
-        Dictionary dengan total, selesai, berjalan, belum, tertunda, persen.
-    """
-    query = "SELECT status, COUNT(*) as jlh FROM tasks GROUP BY status"
-    results = koneksi.select(query)
 
-    dasar = {"Belum Mulai": 0, "Sedang Dikerjakan": 0, "Selesai": 0, "Tertunda": 0}
-    for row in results:
-        status = row[0]
-        jlh = row[1]
-        if status in dasar:
-            dasar[status] = jlh
-
+def _ringkas(status: np.ndarray) -> dict:
+    """Bangun ringkasan progres dari array status satu kelompok tugas."""
+    dasar = _hitung_status(status)
     total = sum(dasar.values())
+    # np.mean(status == "Selesai") = proporsi tugas selesai; 0 bila data kosong
+    persen = round(float(np.mean(status == "Selesai")) * 100, 1) if total > 0 else 0
     return {
         "total": total,
         "selesai": dasar["Selesai"],
         "berjalan": dasar["Sedang Dikerjakan"],
-        "belum": dasar["Belum Mulai"],
+        "belum": dasar["Belum Dimulai"],
         "tertunda": dasar["Tertunda"],
-        "persen": round(dasar["Selesai"] / total * 100, 1) if total > 0 else 0,
+        "persen": persen,
     }
 
 
-def hitung_progres_per_divisi(koneksi) -> dict:
-    """Hitung progres per divisi.
+def hitung_progres_total(koneksi, division_id: str | None = None) -> dict:
+    """Hitung progres keseluruhan (FR-01), opsional dibatasi satu divisi.
+
+    Returns:
+        Dictionary: total, selesai, berjalan, belum, tertunda, persen.
+        Data kosong menghasilkan persen 0 (tanpa pembagian nol).
+    """
+    baris = ambil_status_tasks(koneksi, division_id)
+    status = np.array([r[0] for r in baris], dtype=object)
+    return _ringkas(status)
+
+
+def hitung_progres_per_divisi(koneksi, division_id: str | None = None) -> dict:
+    """Hitung progres per divisi (FR-01).
 
     Returns:
         Dictionary nama_divisi -> {total, selesai, berjalan, belum, tertunda, persen}.
     """
-    query = """
-        SELECT d.nama_divisi, t.status, COUNT(*) as jlh
-        FROM tasks t
-        JOIN divisions d ON t.division_id = d.division_id
-        GROUP BY d.nama_divisi, t.status
-    """
-    results = koneksi.select(query)
-
-    status_map = {
-        "Selesai": "selesai",
-        "Sedang Dikerjakan": "berjalan",
-        "Belum Mulai": "belum",
-        "Tertunda": "tertunda",
-    }
-
-    dasar: dict[str, dict[str, float | int]] = {}
-    for row in results:
-        div = row[0]
-        status = row[1]
-        jlh = row[2]
-        if div not in dasar:
-            dasar[div] = {
-                "total": 0,
-                "selesai": 0,
-                "berjalan": 0,
-                "belum": 0,
-                "tertunda": 0,
-            }
-        dasar[div]["total"] += jlh
-        mapped_key = status_map.get(status)
-        if mapped_key is not None:
-            dasar[div][mapped_key] += jlh
-
-    for data in dasar.values():
-        total = data["total"]
-        if total > 0:
-            data["persen"] = round(data["selesai"] / total * 100, 1)
-        else:
-            data["persen"] = 0
-
-    return dasar
+    baris = ambil_status_divisi_tasks(koneksi, division_id)
+    if not baris:
+        return {}
+    divisi = np.array([r[0] for r in baris], dtype=object)
+    status = np.array([r[1] for r in baris], dtype=object)
+    hasil: dict[str, dict] = {}
+    for nama in sorted({str(d) for d in divisi}):
+        # Masking boolean: ambil hanya status milik divisi ini
+        hasil[nama] = _ringkas(status[divisi == nama])
+    return hasil
 
 
-def rekap_status(koneksi) -> dict:
-    """Rekap status tugas keseluruhan.
+def rekap_status(koneksi, division_id: str | None = None) -> dict:
+    """Rekap jumlah tugas per status (FR-01)."""
+    return hitung_progres_total(koneksi, division_id)
+
+
+def _ke_date(nilai) -> date:
+    """Pastikan deadline bertipe date (konektor dapat mengembalikan str)."""
+    if isinstance(nilai, date):
+        return nilai
+    return date.fromisoformat(str(nilai)[:10])
+
+
+def cari_tugas_kritis(
+    koneksi,
+    user_id: int | None = None,
+    division_id: str | None = None,
+    hari_ini: date | None = None,
+    batas_hari: int = BATAS_HARI,
+) -> dict[str, list[tuple]]:
+    """Klasifikasikan tugas belum selesai: terlambat dan mendekati deadline (FR-08).
+
+    Sisa hari dihitung sebagai array NumPy lalu dipilah dengan np.where.
+    Tugas berstatus Selesai tidak pernah ikut (difilter di repository).
 
     Returns:
-        Dictionary dengan breakdown per status.
+        {"terlambat": [...], "mendekati": [...]}; tiap baris berisi
+        (task_id, nama, deadline, nama_divisi, pic_nama, pic_id, sisa_hari).
     """
-    return hitung_progres_total(koneksi)
+    baris = ambil_tasks_kritis(
+        koneksi, user_id=user_id, division_id=division_id, batas_hari=batas_hari
+    )
+    if not baris:
+        return {"terlambat": [], "mendekati": []}
+    acuan = hari_ini or date.today()
+    sisa = np.array([(_ke_date(r[2]) - acuan).days for r in baris])
+    idx_terlambat = np.where(sisa < 0)[0]
+    idx_mendekati = np.where((sisa >= 0) & (sisa <= batas_hari))[0]
+    return {
+        "terlambat": [tuple(baris[i]) + (int(sisa[i]),) for i in idx_terlambat],
+        "mendekati": [tuple(baris[i]) + (int(sisa[i]),) for i in idx_mendekati],
+    }
 
 
 def filter_tugas(
@@ -106,223 +146,161 @@ def filter_tugas(
     status: str | None = None,
     mulai_tgl: str | None = None,
     akhir_tgl: str | None = None,
+    division_id: str | None = None,
 ) -> list[tuple]:
-    """Filter tugas berdasarkan berbagai kriteria.
+    """Filter tugas menurut event, divisi, PIC, status, dan rentang deadline (FR-02).
 
-    Args:
-        koneksi: Instance KoneksiMariaDB.
-        event_id: ID event (opsional).
-        pic: ID PIC (opsional).
-        status: Status tugas (opsional).
-        mulai_tgl: Tanggal mulai (format YYYY-MM-DD, opsional).
-        akhir_tgl: Tanggal akhir (format YYYY-MM-DD, opsional).
-
-    Returns:
-        List of tuples tugas yang sesuai filter.
+    Raises:
+        ValueError: status filter tidak termasuk nilai baku.
     """
-    dari_query = """
-        SELECT t.task_id, t.nama, t.deadline, t.prioritas, t.status,
-               u.nama AS pic_nama, d.nama_divisi
-        FROM tasks t
-        LEFT JOIN users u ON t.pic_id = u.user_id
-        LEFT JOIN divisions d ON t.division_id = d.division_id
-        WHERE 1=1
-    """
-    params: list[object] = []
-
-    if event_id is not None:
-        dari_query += " AND t.event_id = ?"
-        params.append(event_id)
-    if pic is not None:
-        dari_query += " AND t.pic_id = ?"
-        params.append(pic)
     if status is not None:
         valid, pesan = validasi_status_tugas(status)
         if not valid:
             raise ValueError(pesan)
-        dari_query += " AND t.status = ?"
-        params.append(status)
-    if mulai_tgl is not None:
-        dari_query += " AND t.deadline >= ?"
-        params.append(mulai_tgl)
-    if akhir_tgl is not None:
-        dari_query += " AND t.deadline <= ?"
-        params.append(akhir_tgl)
-
-    return koneksi.select(dari_query, tuple(params) if params else None)
+    return filter_tasks_repo(
+        koneksi,
+        event_id=event_id,
+        division_id=division_id,
+        pic_id=pic,
+        status=status,
+        mulai_tgl=mulai_tgl,
+        akhir_tgl=akhir_tgl,
+    )
 
 
 def cari_tugas(
-    koneksi, kriteria: str, nilai: str, event_id: str | None = None
+    koneksi,
+    kriteria: str,
+    nilai: str,
+    event_id: str | None = None,
+    division_id: str | None = None,
 ) -> list[tuple]:
-    """Cari tugas berdasarkan kriteria tertentu.
+    """Cari tugas menurut id, nama, pic, status, atau semua dalam satu event (FR-02).
 
-    Fitur pencarian:
-        - menurut ID (task_id)
-        - menurut nama tugas
-        - menurut PIC
-        - menurut status
-        - menurut event_id (opsional)
-
-    Args:
-        koneksi: Instance KoneksiMariaDB.
-        kriteria: Kriteria pencarian (id, nama, pic, status).
-        nilai: Nilai yang dicari.
-        event_id: ID event (opsional, untuk membatasi scope pencarian).
+    - id   : binary search pada ID yang sudah diurutkan.
+    - nama : linear search kata kunci (cocok sebagian, tidak peka huruf besar/kecil).
+    - pic/status : pencocokan tepat lewat query.
 
     Returns:
-        List of tuples yang sesuai kriteria pencarian.
+        Baris (task_id, nama, deadline, prioritas, status).
+
+    Raises:
+        ValueError: kriteria tidak didukung atau status tidak valid.
     """
     kriteria = kriteria.lower()
 
     if kriteria == "id":
-        query = "SELECT task_id, nama, deadline, prioritas, status FROM tasks WHERE task_id = ?"
-        return koneksi.select(query, (nilai,))
-    elif kriteria == "nama":
-        query = "SELECT task_id, nama, deadline, prioritas, status FROM tasks WHERE nama LIKE ?"
-        return koneksi.select(query, (f"%{nilai}%",))
-    elif kriteria == "pic":
-        query = "SELECT task_id, nama, deadline, prioritas, status FROM tasks WHERE pic_id = ?"
-        return koneksi.select(query, (nilai,))
-    elif kriteria == "status":
-        valid, pesan = validasi_status_tugas(nilai)
-        if not valid:
-            raise ValueError(pesan)
-        query = "SELECT task_id, nama, deadline, prioritas, status FROM tasks WHERE status = ?"
-        return koneksi.select(query, (nilai,))
-    elif kriteria == "semua" and event_id:
-        return ambil_tasks_theo_event(koneksi, event_id)
-    else:
-        print(f"Kriteria pencarian '{kriteria}' tidak didukung.")
-        return []
+        baris = ambil_tasks_untuk_sortir(koneksi, division_id=division_id)
+        baris = sorted(baris, key=lambda r: r[0])  # prasyarat binary search
+        posisi = binary_search_id([r[0] for r in baris], nilai)
+        return [] if posisi is None else [tuple(baris[posisi][:5])]
+
+    if kriteria == "nama":
+        baris = ambil_tasks_untuk_sortir(koneksi, division_id=division_id)
+        daftar_nama = [r[1] for r in baris]
+        hasil: list[tuple] = []
+        mulai = 0
+        while True:
+            posisi = linear_search_keyword(daftar_nama[mulai:], nilai)
+            if posisi is None:
+                break
+            hasil.append(tuple(baris[mulai + posisi][:5]))
+            mulai += posisi + 1
+        return hasil
+
+    if kriteria in ("pic", "status"):
+        if kriteria == "status":
+            valid, pesan = validasi_status_tugas(nilai)
+            if not valid:
+                raise ValueError(pesan)
+        return cari_tasks_theo_kriteria(koneksi, kriteria, nilai, division_id)
+
+    if kriteria == "semua" and event_id:
+        baris = ambil_tasks_theo_event(koneksi, event_id)
+        if division_id is not None:
+            baris = [r for r in baris if str(r[4]) == str(division_id)]
+        return baris
+
+    raise ValueError(
+        f"Kriteria pencarian '{kriteria}' tidak didukung. Gunakan: id, nama, pic, status."
+    )
 
 
 def sortir_tugas(
-    koneksi, event_id: str | None = None, theo: str = "deadline"
+    koneksi,
+    event_id: str | None = None,
+    theo: str = "deadline",
+    division_id: str | None = None,
+    metode: str = "manual",
 ) -> pd.DataFrame:
-    """Sortir tugas berdasarkan kunci tertentu menggunakan pandas.
-
-    Fitur sorting:
-        - Menurut deadline (terdekat ke terjauh)
-        - Menurut priority (Tinggi -> Rendah)
-        - Menurut nama tugas (A-Z)
-        - Menurut status (urutan kustom: Belum Mulai > Sedang Dikerjakan > Selesai > Tertunda)
+    """Urutkan tugas menurut deadline, priority, nama, atau status (FR-02).
 
     Args:
-        koneksi: Instance KoneksiMariaDB.
-        event_id: ID event (opsional, untuk filter).
-        theo: Kriteria sorting (deadline, priority, nama, status).
+        theo: deadline (terdekat dulu), priority (Tinggi dulu), nama (A-Z), status.
+        metode: "manual" memakai insertion sort buatan sendiri; "numpy" memakai
+            np.argsort. Keduanya menghasilkan urutan yang sama.
 
-    Returns:
-        pandas DataFrame yang sudah di-sortir.
+    Raises:
+        ValueError: kriteria sortir atau metode tidak didukung.
     """
-    dari_query = """
-        SELECT t.task_id, t.nama, t.deadline, t.prioritas, t.status,
-               u.nama AS pic_nama, d.nama_divisi
-        FROM tasks t
-        LEFT JOIN users u ON t.pic_id = u.user_id
-        LEFT JOIN divisions d ON t.division_id = d.division_id
-    """
-    params: list[object] = []
-
-    if event_id is not None:
-        dari_query += " WHERE t.event_id = ?"
-        params.append(event_id)
-
-    results = koneksi.select(dari_query, tuple(params) if params else None)
-
-    if not results:
-        return pd.DataFrame(
-            columns=[
-                "task_id",
-                "nama",
-                "deadline",
-                "priority",
-                "status",
-                "pic",
-                "divisi",
-            ]
+    if theo not in ("deadline", "priority", "nama", "status"):
+        raise ValueError(
+            f"Kriteria sorting '{theo}' tidak didukung. "
+            "Gunakan: deadline, priority, nama, status."
         )
+    if metode not in ("manual", "numpy"):
+        raise ValueError("Metode sortir harus 'manual' atau 'numpy'.")
 
-    df = pd.DataFrame(
-        results,
-        columns=["task_id", "nama", "deadline", "priority", "status", "pic", "divisi"],
-    )
+    baris = ambil_tasks_untuk_sortir(koneksi, event_id=event_id, division_id=division_id)
+    if not baris:
+        return pd.DataFrame(columns=_KOLOM_SORTIR)
 
-    urutan_status = {
-        "Belum Mulai": 1,
-        "Sedang Dikerjakan": 2,
-        "Selesai": 3,
-        "Tertunda": 4,
-    }
-
-    if theo == "deadline":
-        df_sorted = df.sort_values(by="deadline", na_position="last")
-    elif theo == "priority":
-        urutan_priority = {"Tinggi": 3, "Sedang": 2, "Rendah": 1}
-        df["priority_rank"] = df["priority"].map(lambda p: urutan_priority.get(p, 0))
-        df_sorted = df.sort_values(by="priority_rank", ascending=False)
-        df_sorted = df_sorted.drop(columns=["priority_rank"])
-    elif theo == "nama":
-        df_sorted = df.sort_values(by="nama")
+    data = [dict(zip(_KOLOM_SORTIR, r)) for r in baris]
+    if theo == "priority":
+        kunci, turun = "_rank", True
+        for d in data:
+            d["_rank"] = _URUTAN_PRIORITAS.get(d["priority"], 0)
     elif theo == "status":
-        df_sorted = df.copy()
-        df_sorted["status_rank"] = df_sorted["status"].map(
-            lambda s: urutan_status.get(s, 0)
-        )
-        df_sorted = df_sorted.sort_values(by="status_rank")
-        df_sorted = df_sorted.drop(columns=["status_rank"])
+        kunci, turun = "_rank", False
+        for d in data:
+            d["_rank"] = cek_urutan_status(d["status"])
     else:
-        print(
-            f"Kriteria sorting '{theo}' tidak didukung. Gunakan: deadline, priority, nama, status"
-        )
-        return df
+        kunci, turun = theo, False
 
-    return df_sorted
+    urut = insertion_sort_data if metode == "manual" else urutkan_dengan_argsort
+    terurut = urut(data, kunci, turun)
+    return pd.DataFrame(terurut, columns=_KOLOM_SORTIR)
 
 
-def tampilkan_dashboard(koneksi) -> None:
-    """Tampilkan dashboard progres lengkap di terminal.
+def tampilkan_dashboard(
+    koneksi, division_id: str | None = None, hari_ini: date | None = None
+) -> None:
+    """Cetak dashboard progres (FR-01) dan ringkasan tugas kritis (FR-08).
 
-    Menampilkan:
-        - Progres keseluruhan (persentase, rekap status)
-        - Progres per divisi
-        - Tugas terlambat/mendekati deadline
+    division_id membatasi dashboard ke satu divisi (untuk KOORDINATOR).
     """
-    dari_query = """
-        SELECT t.status, COUNT(*) as jlh
-        FROM tasks t
-        GROUP BY t.status
-    """
-    results = koneksi.select(dari_query)
+    total = hitung_progres_total(koneksi, division_id)
+    per_divisi = hitung_progres_per_divisi(koneksi, division_id)
+    kritis = cari_tugas_kritis(koneksi, division_id=division_id, hari_ini=hari_ini)
 
-    dasar = {"Belum Mulai": 0, "Sedang Dikerjakan": 0, "Selesai": 0, "Tertunda": 0}
-    for row in results:
-        status = row[0]
-        jlh = row[1]
-        if status in dasar:
-            dasar[status] = jlh
-
-    total = sum(dasar.values())
-    persen = round(dasar["Selesai"] / total * 100, 1) if total > 0 else 0
-
-    print("\n=== DASHBOARD PROGRES ===")
-    print(f"Progres keseluruhan: {persen}%")
+    print("\n=== DASHBOARD ===")
+    print(f"Progres keseluruhan : {total['persen']} %")
     print(
-        f"Rekap status       : Belum {dasar['Belum Mulai']} | "
-        f"Sedang {dasar['Sedang Dikerjakan']} | Selesai {dasar['Selesai']} | "
-        f"Tertunda {dasar['Tertunda']}"
+        f"Rekap status        : Belum {total['belum']} | Sedang {total['berjalan']} | "
+        f"Selesai {total['selesai']} | Tertunda {total['tertunda']}"
+    )
+    if per_divisi:
+        ringkas = " | ".join(f"{n} {d['persen']} %" for n, d in per_divisi.items())
+        print(f"Progres per divisi  : {ringkas}")
+    else:
+        print("Progres per divisi  : (belum ada data)")
+    print(
+        f"Tugas terlambat     : {len(kritis['terlambat'])} | "
+        f"Mendekati deadline (<= {BATAS_HARI} hari): {len(kritis['mendekati'])}"
     )
 
-    print("\nRekap per divisi:")
-    div_progres = hitung_progres_per_divisi(koneksi)
-    for div, data in div_progres.items():
-        print(f"  {div}: {data['selesai']}/{data['total']} ({data['persen']}%)")
-
-    print("\nTugas kritis (deadline dalam 3 hari):")
-    kritis = cek_tugas_kritis(koneksi)
-    if kritis:
-        for row in kritis:
-            print(f"  - {row[1]} (Deadline: {row[2]}, Div: {row[3]}, PIC: {row[4]})")
-    else:
-        print("  Tidak ada tugas kritis.")
+    for judul, kunci in (("Terlambat", "terlambat"), ("Mendekati deadline", "mendekati")):
+        if kritis[kunci]:
+            print(f"\n{judul}:")
+            for r in kritis[kunci]:
+                print(f"  - {r[0]} {r[1]} (deadline {r[2]}, {r[3]}, PIC: {r[4]})")

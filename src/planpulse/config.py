@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 # Nilai baku untuk status tugas, prioritas, urgensi, status event, eskalasi, dan laporan
-STATUS_TUGAS = ("Belum Mulai", "Sedang Dikerjakan", "Selesai", "Tertunda")
+STATUS_TUGAS = ("Belum Dimulai", "Sedang Dikerjakan", "Selesai", "Tertunda")
 PRIORITAS_TUGAS = ("Rendah", "Sedang", "Tinggi")
 URGENSI_KENDALA = ("Rendah", "Sedang", "Tinggi")
 STATUS_EVENT = ("Persiapan", "Berjalan", "Selesai")

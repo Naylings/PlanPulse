@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from src.planpulse.cli.tampilan import (
+from planpulse.cli.tampilan import (
     alur_laporan,
     cetak_judul,
     cetak_menu,
@@ -10,8 +10,8 @@ from src.planpulse.cli.tampilan import (
     minta_pilihan,
     minta_teks,
 )
-from src.planpulse.repositories.koneksi import KoneksiMariaDB
-from src.planpulse.services import laporan, monitoring
+from planpulse.repositories.koneksi import KoneksiMariaDB
+from planpulse.services import laporan, monitoring
 
 
 def _alur_bukti_dan_riwayat(koneksi: KoneksiMariaDB) -> None:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from src.planpulse.cli.tampilan import (
+from planpulse.cli.tampilan import (
     alur_filter_cari_tugas,
     alur_laporan,
     alur_notifikasi,
@@ -22,9 +22,9 @@ from src.planpulse.cli.tampilan import (
     pilih_status_event,
     tampilkan_detail_tugas,
 )
-from src.planpulse.config import STATUS_ESKALASI, STATUS_TUGAS
-from src.planpulse.repositories.koneksi import KoneksiMariaDB
-from src.planpulse.services import (
+from planpulse.config import STATUS_ESKALASI, STATUS_TUGAS
+from planpulse.repositories.koneksi import KoneksiMariaDB
+from planpulse.services import (
     audit,
     event_divisi,
     monitoring,
@@ -438,4 +438,4 @@ def jalankan_menu_pm(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None:
         elif pilih == 8:
             _alur_riwayat_perubahan(koneksi)
         elif pilih == 9:
-            alur_notifikasi(koneksi, user)
+            alur_notifikasi(koneksi, user)

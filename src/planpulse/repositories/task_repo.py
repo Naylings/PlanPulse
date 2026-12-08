@@ -6,7 +6,7 @@ Semua query menggunakan parameterized query untuk keamanan.
 
 from __future__ import annotations
 
-from src.planpulse.repositories.koneksi import KoneksiMariaDB
+from planpulse.repositories.koneksi import KoneksiMariaDB
 
 
 def ambil_semua_tasks(koneksi: KoneksiMariaDB) -> list[tuple]:
@@ -113,6 +113,34 @@ def rekap_status_per_divisi(
         query += " WHERE t.division_id = ?"
         params.append(division_id)
     query += " GROUP BY d.nama_divisi, t.status"
+    return koneksi.select(query, tuple(params) if params else None)
+
+
+def ambil_status_tasks(
+    koneksi: KoneksiMariaDB, division_id: str | None = None
+) -> list[tuple]:
+    """Ambil status setiap tugas (satu baris per tugas), opsional satu divisi."""
+    query = "SELECT status FROM tasks"
+    params: list[object] = []
+    if division_id is not None:
+        query += " WHERE division_id = ?"
+        params.append(division_id)
+    return koneksi.select(query, tuple(params) if params else None)
+
+
+def ambil_status_divisi_tasks(
+    koneksi: KoneksiMariaDB, division_id: str | None = None
+) -> list[tuple]:
+    """Ambil (nama_divisi, status) setiap tugas, opsional satu divisi."""
+    query = """
+        SELECT d.nama_divisi, t.status
+        FROM tasks t
+        JOIN divisions d ON t.division_id = d.division_id
+    """
+    params: list[object] = []
+    if division_id is not None:
+        query += " WHERE t.division_id = ?"
+        params.append(division_id)
     return koneksi.select(query, tuple(params) if params else None)
 
 
@@ -264,7 +292,7 @@ def tambah_task(
     pic_id: int,
     deadline: str,
     prioritas: str,
-    status: str = "Belum Mulai",
+    status: str = "Belum Dimulai",
 ) -> int:
     """Tambah tugas baru ke database."""
     query = (

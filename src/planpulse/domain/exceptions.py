@@ -12,4 +12,4 @@ class NotFound(PlanPulseError):
 
 
 class DatabaseUnavailable(PlanPulseError):
-    """Raised when database cannot be accessed."""
+    """Raised when database cannot be accessed."""
