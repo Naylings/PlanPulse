@@ -7,9 +7,9 @@ in change_history via audit.py.
 
 from __future__ import annotations
 
-from src.planpulse.config import ROLE_PERMISSIONS
-from src.planpulse.repositories.koneksi import KoneksiMariaDB
-from src.planpulse.repositories.user_repo import (
+from planpulse.config import ROLE_PERMISSIONS
+from planpulse.repositories.koneksi import KoneksiMariaDB
+from planpulse.repositories.user_repo import (
     ambil_daftar_role_users,
     ambil_status_aktif_user,
     cek_email_terdaftar,
@@ -18,9 +18,9 @@ from src.planpulse.repositories.user_repo import (
     tambah_user,
     ubah_user,
 )
-from src.planpulse.services.audit import catat_perubahan
-from src.planpulse.utils.keamanan import buat_salt, hash_password
-from src.planpulse.utils.validators import (
+from planpulse.services.audit import catat_perubahan
+from planpulse.utils.keamanan import buat_salt, hash_password
+from planpulse.utils.validators import (
     validasi_bukan_kosong,
     validasi_email,
     validasi_role,

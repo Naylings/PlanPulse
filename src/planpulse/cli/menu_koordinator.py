@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from src.planpulse.cli.tampilan import (
+from planpulse.cli.tampilan import (
     alur_filter_cari_tugas,
     alur_notifikasi,
     alur_update_status_tugas,
@@ -21,9 +21,9 @@ from src.planpulse.cli.tampilan import (
     pilih_prioritas,
     tampilkan_detail_tugas,
 )
-from src.planpulse.config import STATUS_TUGAS
-from src.planpulse.repositories.koneksi import KoneksiMariaDB
-from src.planpulse.services import monitoring, status_kendala, tugas
+from planpulse.config import STATUS_TUGAS
+from planpulse.repositories.koneksi import KoneksiMariaDB
+from planpulse.services import monitoring, status_kendala, tugas
 
 
 def _alur_buat_tugas_divisi(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None:
@@ -273,7 +273,7 @@ def jalankan_menu_koordinator(koneksi: KoneksiMariaDB, user: dict[str, object]) 
             print("Logout berhasil.")
             break
         elif pilih == 1:
-            monitoring.tampilkan_dashboard(koneksi)
+            monitoring.tampilkan_dashboard(koneksi, division_id=div_str)
         elif pilih == 2:
             _alur_buat_tugas_divisi(koneksi, user)
         elif pilih == 3:

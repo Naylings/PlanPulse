@@ -13,19 +13,19 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from src.planpulse.repositories.event_repo import ambil_satu_event_id
-from src.planpulse.repositories.history_repo import (
+from planpulse.repositories.event_repo import ambil_satu_event_id
+from planpulse.repositories.history_repo import (
     ambil_history_theo_task,
     ambil_semua_history,
 )
-from src.planpulse.repositories.koneksi import KoneksiMariaDB
-from src.planpulse.repositories.report_repo import (
+from planpulse.repositories.koneksi import KoneksiMariaDB
+from planpulse.repositories.report_repo import (
     ambil_data_laporan_kendala,
     ambil_data_laporan_progres,
     ambil_semua_lampiran_bukti,
     tambah_report,
 )
-from src.planpulse.utils.validators import validasi_jenis_laporan
+from planpulse.utils.validators import validasi_jenis_laporan
 
 _PROGRES_COLUMNS = ["task_id", "nama_tugas", "status", "divisi", "pic", "deadline"]
 _KENDALA_COLUMNS = [

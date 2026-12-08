@@ -6,7 +6,7 @@ Semua query menggunakan parameterized query untuk keamanan (NFR-SA-01).
 
 from __future__ import annotations
 
-from src.planpulse.repositories.koneksi import KoneksiMariaDB
+from planpulse.repositories.koneksi import KoneksiMariaDB
 
 
 def ambil_semua_users(koneksi: KoneksiMariaDB) -> list[tuple]:

@@ -6,16 +6,16 @@ notifikasi belum dibaca saat login, dan penandaan sudah dibaca.
 
 from __future__ import annotations
 
-from src.planpulse.config import BATAS_HARI
-from src.planpulse.repositories.koneksi import KoneksiMariaDB
-from src.planpulse.repositories.notification_repo import (
+from planpulse.config import BATAS_HARI
+from planpulse.repositories.koneksi import KoneksiMariaDB
+from planpulse.repositories.notification_repo import (
     ambil_notifications_belum_dibaca,
     ambil_semua_notifications,
     cek_notifikasi_hari_ini,
     tambah_notification,
     tandai_dibaca,
 )
-from src.planpulse.repositories.task_repo import ambil_tasks_kritis
+from planpulse.repositories.task_repo import ambil_tasks_kritis
 
 
 def buat_notifikasi_deadline(

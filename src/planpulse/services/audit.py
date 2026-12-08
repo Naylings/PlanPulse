@@ -8,14 +8,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from src.planpulse.config import LOG_PATH
-from src.planpulse.repositories.history_repo import (
+from planpulse.config import LOG_PATH
+from planpulse.repositories.history_repo import (
     ambil_history_theo_task,
     ambil_semua_history,
     tambah_history,
 )
-from src.planpulse.repositories.koneksi import KoneksiMariaDB
-from src.planpulse.utils.file_handler import buat_log_aktivitas
+from planpulse.repositories.koneksi import KoneksiMariaDB
+from planpulse.utils.file_handler import buat_log_aktivitas
 
 
 def catat_perubahan(

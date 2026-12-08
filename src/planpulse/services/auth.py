@@ -9,15 +9,15 @@ Referensi DFD: Proses 1.1 (Autentikasi Pengguna)
 
 from __future__ import annotations
 
-from src.planpulse.config import ROLE_PERMISSIONS
-from src.planpulse.repositories.koneksi import KoneksiMariaDB
-from src.planpulse.repositories.user_repo import (
+from planpulse.config import ROLE_PERMISSIONS
+from planpulse.repositories.koneksi import KoneksiMariaDB
+from planpulse.repositories.user_repo import (
     ambil_user_theo_email,
     cek_email_terdaftar,
     tambah_user,
 )
-from src.planpulse.utils.keamanan import buat_salt, hash_password, verifikasi_password
-from src.planpulse.utils.validators import (
+from planpulse.utils.keamanan import buat_salt, hash_password, verifikasi_password
+from planpulse.utils.validators import (
     validasi_bukan_kosong,
     validasi_email,
     validasi_role,

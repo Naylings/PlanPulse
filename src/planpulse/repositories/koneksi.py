@@ -13,6 +13,19 @@ from pathlib import Path
 import mariadb
 
 
+def _cari_env() -> Path:
+    """Cari file .env: folder kerja dulu, lalu root proyek (tiga level di atas modul ini).
+
+    Returns:
+        Path .env pertama yang ada; bila tidak ada, Path(".env") (akan dilewati).
+    """
+    root_proyek = Path(__file__).resolve().parents[3]
+    for kandidat in (Path(".env"), root_proyek / ".env"):
+        if kandidat.exists():
+            return kandidat
+    return Path(".env")
+
+
 def load_config(path: str | None = None) -> dict[str, str | int]:
     """Muat konfigurasi database dari file .env atau variabel environment.
 
@@ -22,11 +35,13 @@ def load_config(path: str | None = None) -> dict[str, str | int]:
     Returns:
         Dictionary berisi host, port, user, password, name.
     """
-    # Jika path tidak diberikan, pakai .env di folder kerja bila tersedia
-    env_path = Path(path) if path else Path(".env")
+    # Tanpa path eksplisit: cari .env di folder kerja, lalu di root proyek.
+    # (README menjalankan aplikasi dari src/, sedangkan .env berada di root proyek.)
+    env_path = Path(path) if path else _cari_env()
     env_values: dict[str, str] = {}
     if env_path.exists():
-        with open(env_path, encoding="utf-8") as f:
+        # utf-8-sig: aman bila editor Windows menambahkan BOM di awal file
+        with open(env_path, encoding="utf-8-sig") as f:
             for line in f:
                 line = line.strip()
                 # Lewati baris kosong atau komentar
