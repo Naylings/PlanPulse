@@ -372,26 +372,26 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
 
 ### EPIC 0 — Persiapan
 
-- [ ] **PP-001 — Inisialisasi repository dan struktur 3 lapisan**
+- [x] **PP-001 — Inisialisasi repository dan struktur 3 lapisan**
   - Buat folder `cli/`, `services/`, `repositories/`, `utils/`, `database/`, `attachments/`, `data/`, `logs/`, `docs/`.
   - Acceptance: program dijalankan dan menampilkan menu awal.
-- [ ] **PP-002 — Setup Python dan library**
+- [x] **PP-002 — Setup Python dan library**
   - `requirements.txt` berisi numpy, pandas, mariadb, fpdf2; dokumentasikan venv.
   - Acceptance: semua library dapat di-import.
-- [ ] **PP-003 — Git hygiene** — `.gitignore` (`.venv`, `.env`, `__pycache__`, `attachments/`, `data/exports/`, `logs/`), `.env.example`.
+- [x] **PP-003 — Git hygiene** — `.gitignore` (`.venv`, `.env`, `__pycache__`, `attachments/`, `data/exports/`, `logs/`), `.env.example`.
   - Acceptance: file lokal dan rahasia tidak ikut commit.
 - [ ] **PP-004 — Konstanta dan config** (`config.py`: STATUS, PRIORITAS, URGENSI, BATAS_HARI, ROLE_PERMISSIONS sebagai `tuple`/`dict`).
   - Acceptance: tidak ada nilai status ditulis berulang di kode.
 
 ### EPIC 1 — Fondasi data: tipe data, file, database (NFR-MA-01)
 
-- [ ] **PP-010 — Schema MariaDB 11 tabel** (`database/schema.sql`, 3NF, foreign key).
+- [x] **PP-010 — Schema MariaDB 11 tabel** (`database/schema.sql`, 3NF, foreign key).
   - Acceptance: seluruh tabel terbentuk tanpa error; relasi melingkar `users`↔`divisions` ditangani dengan `ALTER TABLE`.
-- [ ] **PP-011 — Koneksi Python ke MariaDB** (`repositories/koneksi.py`, baca `.env`, tangani error).
+- [x] **PP-011 — Koneksi Python ke MariaDB** (`repositories/koneksi.py`, baca `.env`, tangani error).
   - Acceptance: koneksi sukses/gagal menampilkan pesan jelas.
 - [ ] **PP-012 — Repository CRUD** untuk setiap tabel dengan parameterized query.
   - Acceptance: data tersimpan dan terbaca kembali setelah program ditutup.
-- [ ] **PP-013 — Seed data** (`seed.sql`): satu akun demo per role, 2 event, 4 divisi, ±30 tugas, beberapa kendala.
+- [x] **PP-013 — Seed data** (`seed.sql`): satu akun demo per role, 2 event, 4 divisi, ±30 tugas, beberapa kendala.
   - Acceptance: seluruh skenario demo dapat dijalankan dari data seed.
 - [ ] **PP-014 — Validators** (`validators.py`: tidak kosong, tanggal `YYYY-MM-DD`, nilai dalam `tuple` baku, ID ada).
   - Acceptance: input salah ditolak dan diulang dengan `while`.
@@ -400,7 +400,7 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
 
 ### EPIC 2 — Proses 1.0 Login dan Kelola Akun/Hak Akses (FR-12, NFR-SE-01, NFR-SE-02)
 
-- [ ] **PP-020 — Hash password** (`keamanan.py`: `hashlib.pbkdf2_hmac` + salt acak).
+- [x] **PP-020 — Hash password** (`keamanan.py`: `hashlib.pbkdf2_hmac` + salt acak).
   - Acceptance: password di database tidak terbaca; hash berbeda untuk password yang sama (salt).
 - [ ] **PP-021 — Autentikasi (1.1)**: login email+password, maksimal 3 percobaan (loop), akun nonaktif ditolak, kembalikan `dict` user dan hak akses.
   - Acceptance: login benar masuk menu sesuai role; 3 kali salah kembali ke menu awal.
@@ -426,7 +426,7 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
 
 ### EPIC 4 — Proses 3.0 Update Status dan Kendala (FR-03, FR-07, FR-09)
 
-- [ ] **PP-040 — Perbarui status (3.1)**: empat status baku; PIC hanya tugasnya, Koordinator divisinya.
+- [x] **PP-040 — Perbarui status (3.1)**: empat status baku; PIC hanya tugasnya, Koordinator divisinya.
   - Acceptance: setiap perubahan menulis `change_history` (pengguna + timestamp) dan baris log.
 - [ ] **PP-041 — Catat kendala (3.2)**: deskripsi, urgensi, pelapor; buat notifikasi bagi koordinator divisi terkait.
   - Acceptance: kendala tersimpan dan notifikasi muncul pada login koordinator.
@@ -437,7 +437,7 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
 
 ### EPIC 5 — Proses 4.0 Monitoring Dashboard dan Deadline (FR-01, FR-02, FR-08, NFR-PE-02)
 
-- [ ] **PP-050 — Array NumPy untuk monitoring**: array status, sisa hari, ID divisi.
+- [x] **PP-050 — Array NumPy untuk monitoring**: array status, sisa hari, ID divisi.
   - Acceptance: hasil cocok dengan hitungan manual pada data seed.
 - [ ] **PP-051 — Dashboard (4.1)**: progres keseluruhan, per divisi, rekap status.
   - Acceptance: benar untuk data kosong (tidak ada pembagian nol) dan berisi; Koordinator hanya melihat divisinya.
@@ -447,14 +447,14 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
   - Acceptance: urutan benar; data sumber tidak berubah tanpa simpan.
 - [ ] **PP-054 — Filter (4.2)**: divisi, PIC, status, deadline.
   - Acceptance: kombinasi filter + kata kunci menghasilkan irisan yang benar.
-- [ ] **PP-055 — Periksa deadline & tugas kritis (4.3)**: daftar belum selesai, terlambat, mendekati deadline; buat notifikasi.
+- [x] **PP-055 — Periksa deadline & tugas kritis (4.3)**: daftar belum selesai, terlambat, mendekati deadline; buat notifikasi.
   - Acceptance: tugas `Selesai` tidak pernah ditandai terlambat; notifikasi tidak dobel pada hari yang sama.
 - [ ] **PP-056 — Tampilkan notifikasi (4.4)**: tampil saat login dan di menu; tandai dibaca.
   - Acceptance: PIC melihat notifikasi deadline, Koordinator/PM melihat kendala dan eskalasi.
 
 ### EPIC 6 — Proses 5.0 Pelaporan dan Akses Bukti (FR-10, FR-11)
 
-- [ ] **PP-060 — Susun laporan (5.1)**: pandas `read_sql_query` + `JOIN`; filter event/divisi/periode; rekap progres, kendala, tugas selesai.
+- [x] **PP-060 — Susun laporan (5.1)**: pandas `read_sql_query` + `JOIN`; filter event/divisi/periode; rekap progres, kendala, tugas selesai.
   - Acceptance: isi laporan sama dengan data database.
 - [ ] **PP-061 — Ekspor CSV (5.2)**: `to_csv` ke `data/exports/`; catat ke tabel `reports`.
   - Acceptance: header benar, file tidak menimpa laporan lama (nama berstempel waktu).
@@ -465,7 +465,7 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
 
 ### EPIC 7 — NFR, integrasi, dan dokumentasi
 
-- [ ] **PP-070 — Uji kecepatan (NFR-PE-01/PE-02)**: seed 5.000 tugas, ukur dashboard dan filter dengan `time.perf_counter()`.
+- [x] **PP-070 — Uji kecepatan (NFR-PE-01/PE-02)**: seed 5.000 tugas, ukur dashboard dan filter dengan `time.perf_counter()`.
   - Acceptance: fitur utama ≤ 2 detik.
 - [ ] **PP-071 — Umpan balik dan kemudahan (NFR-O-01, NFR-US-01/02)**: seragamkan pesan `[OK]/[GAGAL]`; uji orientasi dengan 2–3 orang di luar tim.
   - Acceptance: pengguna baru menyelesaikan skenario update status dalam < 15 menit orientasi.
