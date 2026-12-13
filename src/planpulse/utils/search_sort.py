@@ -17,6 +17,8 @@ from typing import Any
 
 import numpy as np
 
+from planpulse.config import STATUS_TUGAS
+
 
 def linear_search_keyword(data: list[Any], keyword: str) -> int | None:
     """Linear search kata kunci pada data.
@@ -146,5 +148,5 @@ def cek_urutan_status(status: str) -> int:
     Returns:
         Urutan numerik status.
     """
-    urutan = {"Belum Dimulai": 1, "Sedang Dikerjakan": 2, "Selesai": 3, "Tertunda": 4}
+    urutan = {status: idx for idx, status in enumerate(STATUS_TUGAS, start=1)}
     return urutan.get(status, 0)

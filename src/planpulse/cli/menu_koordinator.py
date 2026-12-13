@@ -22,7 +22,7 @@ from planpulse.cli.tampilan import (
     saring_opsi_menu,
     tampilkan_detail_tugas,
 )
-from planpulse.config import STATUS_TUGAS
+from planpulse.config import PRIORITAS_TUGAS, STATUS_TUGAS
 from planpulse.repositories.koneksi import KoneksiMariaDB
 from planpulse.services import monitoring, status_kendala, tugas
 
@@ -134,7 +134,7 @@ def _alur_tugas_divisi(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
                 )
                 prioritas = pilih_dari_daftar(
                     "Prioritas baru (opsional)",
-                    ("Rendah", "Sedang", "Tinggi"),
+                    PRIORITAS_TUGAS,
                     opsional=True,
                 )
                 status = pilih_dari_daftar(

@@ -380,7 +380,7 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
   - Acceptance: semua library dapat di-import.
 - [x] **PP-003 — Git hygiene** — `.gitignore` (`.venv`, `.env`, `__pycache__`, `attachments/`, `data/exports/`, `logs/`), `.env.example`.
   - Acceptance: file lokal dan rahasia tidak ikut commit.
-- [ ] **PP-004 — Konstanta dan config** (`config.py`: STATUS, PRIORITAS, URGENSI, BATAS_HARI, ROLE_PERMISSIONS sebagai `tuple`/`dict`).
+- [x] **PP-004 — Konstanta dan config** (`config.py`: STATUS, PRIORITAS, URGENSI, BATAS_HARI, ROLE_PERMISSIONS sebagai `tuple`/`dict`).
   - Acceptance: tidak ada nilai status ditulis berulang di kode.
 
 ### EPIC 1 — Fondasi data: tipe data, file, database (NFR-MA-01)
@@ -389,13 +389,13 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
   - Acceptance: seluruh tabel terbentuk tanpa error; relasi melingkar `users`↔`divisions` ditangani dengan `ALTER TABLE`.
 - [x] **PP-011 — Koneksi Python ke MariaDB** (`repositories/koneksi.py`, baca `.env`, tangani error).
   - Acceptance: koneksi sukses/gagal menampilkan pesan jelas.
-- [ ] **PP-012 — Repository CRUD** untuk setiap tabel dengan parameterized query.
+- [x] **PP-012 — Repository CRUD** untuk setiap tabel dengan parameterized query.
   - Acceptance: data tersimpan dan terbaca kembali setelah program ditutup.
 - [x] **PP-013 — Seed data** (`seed.sql`): satu akun demo per role, 2 event, 4 divisi, ±30 tugas, beberapa kendala.
   - Acceptance: seluruh skenario demo dapat dijalankan dari data seed.
 - [x] **PP-014 — Validators** (`validators.py`: tidak kosong, tanggal `YYYY-MM-DD`, nilai dalam `tuple` baku, ID ada).
   - Acceptance: input salah ditolak dan diulang dengan `while`.
-- [ ] **PP-015 — File handler** (`file_handler.py`: tulis log dengan `open(..., "a")`, salin file dengan `rb`/`wb`).
+- [x] **PP-015 — File handler** (`file_handler.py`: tulis log dengan `open(..., "a")`, salin file dengan `rb`/`wb`).
   - Acceptance: log bertambah; berkas tersalin utuh.
 
 ### EPIC 2 — Proses 1.0 Login dan Kelola Akun/Hak Akses (FR-12, NFR-SE-01, NFR-SE-02)

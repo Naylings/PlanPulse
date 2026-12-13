@@ -6,6 +6,10 @@ referencing DFD Processes 2.2 (Manage Tasks & PIC) and 2.3 (Display Task List).
 
 from __future__ import annotations
 
+from pathlib import Path
+from uuid import uuid4
+
+from planpulse.config import ATTACHMENTS_DIR, STATUS_TUGAS
 from planpulse.repositories.task_repo import (
     ambil_attachment_theo_task,
     ambil_checklist_theo_task,
@@ -27,6 +31,7 @@ from planpulse.repositories.task_repo import (
     ubah_checklist as repo_ubah_checklist,
 )
 from planpulse.services.auth import ambil_hak_akses, periksa_hak_akses
+from planpulse.utils.file_handler import salin_lampiran
 
 
 def _pastikan_hak_kelola_tugas(
@@ -69,7 +74,7 @@ def buat_tugas(
     pic_id: int,
     deadline,
     prioritas: str,
-    status: str = "Belum Dimulai",
+    status: str = STATUS_TUGAS[0],
     actor_role: str | None = None,
     actor_division_id: str | None = None,
 ) -> int:
@@ -244,14 +249,27 @@ def tambah_lampiran(
     actor_role: str | None = None,
     actor_division_id: str | None = None,
 ) -> int:
-    """Tambah lampiran ke tugas."""
+    """Salin berkas lampiran ke folder ATTACHMENTS_DIR lalu simpan metadata ke database."""
     _pastikan_hak_kelola_tugas(
         koneksi,
         actor_role,
         actor_division_id=actor_division_id,
         task_id=task_id,
     )
-    return tambah_attachment(koneksi, task_id, nama_file, path, diunggah_oleh)
+    sumber = Path(path)
+    if not sumber.is_file():
+        raise FileNotFoundError(f"File lampiran tidak ditemukan: {path}")
+
+    folder_tujuan = Path(ATTACHMENTS_DIR)
+    folder_tujuan.mkdir(parents=True, exist_ok=True)
+    nama_aman = Path(nama_file).name or sumber.name
+    tujuan = folder_tujuan / f"{task_id}_{uuid4().hex[:8]}_{nama_aman}"
+    if not salin_lampiran(str(sumber), str(tujuan)):
+        raise OSError(f"Gagal menyalin file lampiran ke: {tujuan}")
+
+    return tambah_attachment(
+        koneksi, task_id, nama_aman, str(tujuan), diunggah_oleh
+    )
 
 
 def hapus_lampiran(
