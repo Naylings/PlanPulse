@@ -393,7 +393,7 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
   - Acceptance: data tersimpan dan terbaca kembali setelah program ditutup.
 - [x] **PP-013 — Seed data** (`seed.sql`): satu akun demo per role, 2 event, 4 divisi, ±30 tugas, beberapa kendala.
   - Acceptance: seluruh skenario demo dapat dijalankan dari data seed.
-- [ ] **PP-014 — Validators** (`validators.py`: tidak kosong, tanggal `YYYY-MM-DD`, nilai dalam `tuple` baku, ID ada).
+- [x] **PP-014 — Validators** (`validators.py`: tidak kosong, tanggal `YYYY-MM-DD`, nilai dalam `tuple` baku, ID ada).
   - Acceptance: input salah ditolak dan diulang dengan `while`.
 - [ ] **PP-015 — File handler** (`file_handler.py`: tulis log dengan `open(..., "a")`, salin file dengan `rb`/`wb`).
   - Acceptance: log bertambah; berkas tersalin utuh.
@@ -402,7 +402,7 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
 
 - [x] **PP-020 — Hash password** (`keamanan.py`: `hashlib.pbkdf2_hmac` + salt acak).
   - Acceptance: password di database tidak terbaca; hash berbeda untuk password yang sama (salt).
-- [ ] **PP-021 — Autentikasi (1.1)**: login email+password, maksimal 3 percobaan (loop), akun nonaktif ditolak, kembalikan `dict` user dan hak akses.
+- [x] **PP-021 — Autentikasi (1.1)**: login email+password, maksimal 3 percobaan (loop), akun nonaktif ditolak, kembalikan `dict` user dan hak akses.
   - Acceptance: login benar masuk menu sesuai role; 3 kali salah kembali ke menu awal.
 - [ ] **PP-022 — Kelola akun (1.2)**: tambah, ubah, nonaktifkan (menu IT).
   - Acceptance: email unik; akun nonaktif tidak bisa login; tidak ada hapus permanen.
