@@ -25,6 +25,7 @@ from planpulse.repositories.report_repo import (
     ambil_semua_lampiran_bukti,
     tambah_report,
 )
+from planpulse.services.auth import periksa_hak_akses
 from planpulse.utils.validators import validasi_jenis_laporan
 
 _PROGRES_COLUMNS = ["task_id", "nama_tugas", "status", "divisi", "pic", "deadline"]
@@ -48,9 +49,17 @@ def susun_laporan(
     tgl_awal: str | None = None,
     tgl_akhir: str | None = None,
     dibuat_oleh: int | None = None,
+    actor_role: str | None = None,
 ) -> pd.DataFrame:
     """Susun laporan Progres, Kendala, atau Tugas Selesai menggunakan pandas."""
     _ = dibuat_oleh
+    if actor_role is not None:
+        periksa_hak_akses(
+            koneksi,
+            actor_role,
+            "laporan",
+            "[GAGAL] Tidak berwenang menyusun atau membuka laporan.",
+        )
     valid, pesan = validasi_jenis_laporan(jenis)
     if not valid:
         raise ValueError(pesan)
@@ -113,10 +122,25 @@ def ekspor_csv(
     tgl_akhir: str | None = None,
     dibuat_oleh: int | None = None,
     path_file: str | None = None,
+    actor_role: str | None = None,
 ) -> str:
     """Ekspor laporan ke file CSV dan catat metadata ke tabel reports."""
+    if actor_role is not None:
+        periksa_hak_akses(
+            koneksi,
+            actor_role,
+            "ekspor_csv",
+            "[GAGAL] Tidak berwenang mengekspor laporan CSV.",
+        )
     df = susun_laporan(
-        koneksi, jenis, event_id, division_id, tgl_awal, tgl_akhir, dibuat_oleh
+        koneksi,
+        jenis,
+        event_id,
+        division_id,
+        tgl_awal,
+        tgl_akhir,
+        dibuat_oleh,
+        actor_role=actor_role,
     )
     if df.empty:
         raise ValueError("Tidak ada data untuk diekspor.")
@@ -147,8 +171,16 @@ def ekspor_pdf(
     tgl_akhir: str | None = None,
     dibuat_oleh: int | None = None,
     path_file: str | None = None,
+    actor_role: str | None = None,
 ) -> str:
     """Ekspor laporan ke file PDF menggunakan fpdf2."""
+    if actor_role is not None:
+        periksa_hak_akses(
+            koneksi,
+            actor_role,
+            "ekspor_pdf",
+            "[GAGAL] Tidak berwenang mengekspor laporan PDF.",
+        )
     try:
         from fpdf import FPDF
     except ImportError as exc:
@@ -157,7 +189,14 @@ def ekspor_pdf(
         ) from exc
 
     df = susun_laporan(
-        koneksi, jenis, event_id, division_id, tgl_awal, tgl_akhir, dibuat_oleh
+        koneksi,
+        jenis,
+        event_id,
+        division_id,
+        tgl_awal,
+        tgl_akhir,
+        dibuat_oleh,
+        actor_role=actor_role,
     )
     if df.empty:
         raise ValueError("Tidak ada data untuk diekspor ke PDF.")
@@ -194,15 +233,35 @@ def ekspor_pdf(
     return str(target)
 
 
-def tampilkan_bukti(koneksi: KoneksiMariaDB, task_id: str | None = None) -> list[tuple]:
+def tampilkan_bukti(
+    koneksi: KoneksiMariaDB,
+    task_id: str | None = None,
+    actor_role: str | None = None,
+) -> list[tuple]:
     """Ambil daftar lampiran bukti penyelesaian tugas (hanya baca untuk PM/ADMIN)."""
+    if actor_role is not None:
+        periksa_hak_akses(
+            koneksi,
+            actor_role,
+            "audit_trail",
+            "[GAGAL] Tidak berwenang melihat bukti penyelesaian tugas.",
+        )
     return ambil_semua_lampiran_bukti(koneksi, task_id=task_id)
 
 
 def tampilkan_riwayat(
-    koneksi: KoneksiMariaDB, task_id: str | None = None
+    koneksi: KoneksiMariaDB,
+    task_id: str | None = None,
+    actor_role: str | None = None,
 ) -> list[tuple]:
     """Ambil daftar riwayat perubahan tugas (hanya baca untuk PM/ADMIN)."""
+    if actor_role is not None:
+        periksa_hak_akses(
+            koneksi,
+            actor_role,
+            "audit_trail",
+            "[GAGAL] Tidak berwenang melihat riwayat perubahan.",
+        )
     if task_id is not None:
         return ambil_history_theo_task(koneksi, task_id)
     return ambil_semua_history(koneksi)

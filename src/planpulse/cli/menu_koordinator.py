@@ -19,6 +19,7 @@ from planpulse.cli.tampilan import (
     minta_teks,
     pilih_dari_daftar,
     pilih_prioritas,
+    saring_opsi_menu,
     tampilkan_detail_tugas,
 )
 from planpulse.config import STATUS_TUGAS
@@ -63,6 +64,8 @@ def _alur_buat_tugas_divisi(koneksi: KoneksiMariaDB, user: dict[str, object]) ->
             pic_id=pic_id,
             deadline=deadline,
             prioritas=prioritas,
+            actor_role=str(user.get("role", "")),
+            actor_division_id=str(actor_div) if actor_div is not None else None,
         )
         if rows > 0:
             cetak_ok(f"Tugas {task_id} berhasil dibuat untuk divisi {division_id}.")
@@ -75,6 +78,8 @@ def _alur_buat_tugas_divisi(koneksi: KoneksiMariaDB, user: dict[str, object]) ->
 def _alur_tugas_divisi(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None:
     """Tampilkan daftar tugas divisi dan sediakan aksi detail, ubah, dan checklist."""
     div_id = user.get("division_id")
+    div_str = str(div_id) if div_id is not None else None
+    actor_role = str(user.get("role", ""))
     raw_user_id = user.get("user_id")
     if raw_user_id is None:
         cetak_gagal("Data pengguna tidak valid (user_id tidak ditemukan).")
@@ -142,6 +147,8 @@ def _alur_tugas_divisi(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
                     deskripsi=deskripsi,
                     prioritas=prioritas,
                     status=status,
+                    actor_role=actor_role,
+                    actor_division_id=div_str,
                 )
                 if updated > 0:
                     cetak_ok(f"Tugas {task_id} berhasil diperbarui.")
@@ -150,7 +157,13 @@ def _alur_tugas_divisi(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
             elif pilih == 3:
                 task_id = minta_teks("Task ID: ")
                 item = minta_teks("Nama item checklist: ")
-                added = tugas.tambah_checklist(koneksi, task_id, item)
+                added = tugas.tambah_checklist(
+                    koneksi,
+                    task_id,
+                    item,
+                    actor_role=actor_role,
+                    actor_division_id=div_str,
+                )
                 if added > 0:
                     cetak_ok("Item checklist berhasil ditambahkan.")
                 else:
@@ -167,6 +180,8 @@ def _alur_tugas_divisi(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
                     nama_file,
                     path_sumber,
                     diunggah_oleh=actor_id,
+                    actor_role=actor_role,
+                    actor_division_id=div_str,
                 )
                 if added > 0:
                     cetak_ok("Lampiran tugas berhasil disimpan.")
@@ -234,55 +249,67 @@ def _alur_tindak_lanjut_kendala(
 
     issue_id = minta_teks("Masukkan Issue ID: ")
     catatan = minta_teks("Catatan tindak lanjut / alasan eskalasi: ")
-    if pilih == 1:
-        updated = status_kendala.tindak_lanjut(koneksi, issue_id, actor_id, catatan)
-        if updated > 0:
-            cetak_ok(f"Kendala {issue_id} berhasil ditindaklanjuti.")
+    actor_role = str(user.get("role", ""))
+    try:
+        if pilih == 1:
+            updated = status_kendala.tindak_lanjut(
+                koneksi, issue_id, actor_id, catatan, actor_role=actor_role
+            )
+            if updated > 0:
+                cetak_ok(f"Kendala {issue_id} berhasil ditindaklanjuti.")
+            else:
+                cetak_gagal(f"Kendala {issue_id} tidak ditemukan.")
         else:
-            cetak_gagal(f"Kendala {issue_id} tidak ditemukan.")
-    else:
-        updated = status_kendala.tindak_lanjut(
-            koneksi, issue_id, actor_id, f"[ESKALASI PM] {catatan}"
-        )
-        if updated > 0:
-            cetak_ok(f"Kendala {issue_id} berhasil dieskalasi ke PM.")
-        else:
-            cetak_gagal(f"Kendala {issue_id} tidak ditemukan.")
+            updated = status_kendala.tindak_lanjut(
+                koneksi,
+                issue_id,
+                actor_id,
+                f"[ESKALASI PM] {catatan}",
+                actor_role=actor_role,
+            )
+            if updated > 0:
+                cetak_ok(f"Kendala {issue_id} berhasil dieskalasi ke PM.")
+            else:
+                cetak_gagal(f"Kendala {issue_id} tidak ditemukan.")
+    except PermissionError as e:
+        cetak_gagal(str(e))
 
 
 def jalankan_menu_koordinator(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None:
     """Jalankan loop menu utama untuk peran Koordinator Divisi."""
-    opsi = [
-        "Dashboard Divisi",
-        "Buat Tugas",
-        "Tugas Divisi",
-        "Update Status",
-        "Tindak Lanjut Kendala",
-        "Filter / Cari",
-        "Notifikasi",
+    daftar_opsi: list[tuple[str, str | None, str]] = [
+        ("Dashboard Divisi", "dashboard", "dashboard"),
+        ("Buat Tugas", "kelola_tugas", "buat_tugas"),
+        ("Tugas Divisi", "kelola_tugas", "tugas_divisi"),
+        ("Update Status", "update_status", "update_status"),
+        ("Tindak Lanjut Kendala", "kelola_tugas", "kendala"),
+        ("Filter / Cari", "filter_cari", "filter_cari"),
+        ("Notifikasi", None, "notifikasi"),
     ]
     div_id = user.get("division_id")
     div_str = str(div_id) if div_id is not None else None
     nama_user = str(user.get("nama", "Koordinator"))
 
     while True:
-        cetak_menu(opsi, f"MENU KOORDINATOR — {nama_user}")
-        pilih = minta_pilihan(len(opsi))
+        opsi_aktif = saring_opsi_menu(user, daftar_opsi)
+        cetak_menu([item[0] for item in opsi_aktif], f"MENU KOORDINATOR — {nama_user}")
+        pilih = minta_pilihan(len(opsi_aktif))
 
         if pilih == 0:
             print("Logout berhasil.")
             break
-        elif pilih == 1:
+        aksi = opsi_aktif[pilih - 1][2]
+        if aksi == "dashboard":
             monitoring.tampilkan_dashboard(koneksi, division_id=div_str)
-        elif pilih == 2:
+        elif aksi == "buat_tugas":
             _alur_buat_tugas_divisi(koneksi, user)
-        elif pilih == 3:
+        elif aksi == "tugas_divisi":
             _alur_tugas_divisi(koneksi, user)
-        elif pilih == 4:
+        elif aksi == "update_status":
             alur_update_status_tugas(koneksi, user)
-        elif pilih == 5:
+        elif aksi == "kendala":
             _alur_tindak_lanjut_kendala(koneksi, user)
-        elif pilih == 6:
+        elif aksi == "filter_cari":
             alur_filter_cari_tugas(koneksi, division_id=div_str)
-        elif pilih == 7:
+        elif aksi == "notifikasi":
             alur_notifikasi(koneksi, user)

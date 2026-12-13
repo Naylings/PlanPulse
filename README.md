@@ -404,11 +404,11 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
   - Acceptance: password di database tidak terbaca; hash berbeda untuk password yang sama (salt).
 - [x] **PP-021 — Autentikasi (1.1)**: login email+password, maksimal 3 percobaan (loop), akun nonaktif ditolak, kembalikan `dict` user dan hak akses.
   - Acceptance: login benar masuk menu sesuai role; 3 kali salah kembali ke menu awal.
-- [ ] **PP-022 — Kelola akun (1.2)**: tambah, ubah, nonaktifkan (menu IT).
+- [x] **PP-022 — Kelola akun (1.2)**: tambah, ubah, nonaktifkan (menu IT).
   - Acceptance: email unik; akun nonaktif tidak bisa login; tidak ada hapus permanen.
-- [ ] **PP-023 — Kelola role & hak akses (1.3)**: ubah role pengguna dan isi `role_permissions`.
+- [x] **PP-023 — Kelola role & hak akses (1.3)**: ubah role pengguna dan isi `role_permissions`.
   - Acceptance: perubahan hak akses langsung memengaruhi menu pengguna pada login berikutnya.
-- [ ] **PP-024 — Penegakan hak akses di services**: setiap function sensitif memeriksa role.
+- [x] **PP-024 — Penegakan hak akses di services**: setiap function sensitif memeriksa role.
   - Acceptance: PIC tidak dapat membuka laporan; ADMIN tidak dapat mengubah data tugas.
 
 ### EPIC 3 — Proses 2.0 Kelola Event, Divisi, Tugas, dan PIC (FR-04, FR-05, FR-06)

@@ -9,23 +9,27 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from planpulse.config import ROLE_PERMISSIONS
 from planpulse.repositories.issue_repo import tambah_issue, ubah_issue
 from planpulse.repositories.notification_repo import tambah_notification
-from planpulse.services.audit import catat_perubahan
 from planpulse.repositories.task_repo import ambil_task_theo_id, ubah_task
+from planpulse.services.audit import catat_perubahan
+from planpulse.services.auth import ambil_hak_akses, periksa_hak_akses
 from planpulse.utils.validators import validasi_status_tugas, validasi_urgensi
 
 
 def _boleh_ubah_status(
-    role: str | None, user_id: int, user_division_id: str | None, tugas: tuple
+    role: str | None,
+    user_id: int,
+    user_division_id: str | None,
+    tugas: tuple,
+    koneksi=None,
 ) -> bool:
     """Aturan FR-07: PM semua tugas, Koordinator tugas divisinya, PIC tugas miliknya.
 
     ADMIN dan IT tidak pernah boleh mengubah status (NFR-SE-02).
     tugas: tuple dari ambil_task_theo_id (indeks 4 = division_id, 5 = pic_id).
     """
-    if not role or not ROLE_PERMISSIONS.get(role, {}).get("update_status", False):
+    if not role or not ambil_hak_akses(role, koneksi).get("update_status", False):
         return False
     if role == "PM":
         return True
@@ -70,7 +74,7 @@ def ubah_status_tugas(
     tugas = ambil_task_theo_id(koneksi, task_id)
     if tugas is None:
         return 0
-    if not _boleh_ubah_status(user_role, user_id, user_division_id, tugas):
+    if not _boleh_ubah_status(user_role, user_id, user_division_id, tugas, koneksi):
         raise PermissionError("Tidak berwenang mengubah status tugas ini.")
 
     rows = ubah_task(koneksi, task_id, status=status_baru)
@@ -89,20 +93,17 @@ def catat_kendala(
     deskripsi: str,
     urgensi: str,
     issue_id: str | None = None,
+    actor_role: str | None = None,
 ) -> int:
-    """Catat kendala/tugas kritis baru.
+    """Catat kendala/tugas kritis baru."""
+    if actor_role is not None:
+        periksa_hak_akses(
+            koneksi,
+            actor_role,
+            "update_status",
+            "[GAGAL] Tidak berwenang melaporkan kendala.",
+        )
 
-    Args:
-        koneksi: Instance KoneksiMariaDB.
-        task_id: ID tugas yang berkaitan.
-        pelapor_id: ID pengguna pelapor.
-        deskripsi: Deskripsi kendala.
-        urgensi: Urgensi (Rendah, Sedang, Tinggi).
-        issue_id: ID issue opsional (dibuat otomatis jika tidak diberikan).
-
-    Returns:
-        Jumlah baris yang terpengaruh.
-    """
     valid, pesan = validasi_urgensi(urgensi)
     if not valid:
         raise ValueError(pesan)
@@ -120,18 +121,22 @@ def catat_kendala(
     )
 
 
-def tindak_lanjut(koneksi, issue_id: str, koordinator_id: int, keputusan: str) -> int:
-    """Catat tindak lanjut eskalasi ke PM.
+def tindak_lanjut(
+    koneksi,
+    issue_id: str,
+    koordinator_id: int,
+    keputusan: str,
+    actor_role: str | None = None,
+) -> int:
+    """Catat tindak lanjut eskalasi ke PM."""
+    if actor_role is not None:
+        periksa_hak_akses(
+            koneksi,
+            actor_role,
+            "kelola_tugas",
+            "[GAGAL] Tidak berwenang menindaklanjuti atau mengeskalasi kendala.",
+        )
 
-    Args:
-        koneksi: Instance KoneksiMariaDB.
-        issue_id: ID issue terkait.
-        koordinator_id: ID koordinator yang melakukan tindak lanjut.
-        keputusan: Keputusan eskalasi.
-
-    Returns:
-        Jumlah baris yang terpengaruh.
-    """
     rows = ubah_issue(
         koneksi,
         issue_id,

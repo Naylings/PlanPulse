@@ -15,6 +15,7 @@ from planpulse.repositories.history_repo import (
     tambah_history,
 )
 from planpulse.repositories.koneksi import KoneksiMariaDB
+from planpulse.services.auth import periksa_hak_akses
 from planpulse.utils.file_handler import buat_log_aktivitas
 
 
@@ -47,17 +48,27 @@ def catat_perubahan(
 
 
 def tampilkan_riwayat(
-    koneksi: KoneksiMariaDB, task_id: str | None = None
+    koneksi: KoneksiMariaDB,
+    task_id: str | None = None,
+    actor_role: str | None = None,
 ) -> list[tuple]:
     """Ambil daftar riwayat perubahan (hanya baca untuk PM dan ADMIN).
 
     Args:
         koneksi: Instance koneksi MariaDB.
         task_id: Jika diisi, ambil riwayat untuk satu tugas saja.
+        actor_role: Role pengguna yang meminta riwayat.
 
     Returns:
         List tuple riwayat perubahan.
     """
+    if actor_role is not None:
+        periksa_hak_akses(
+            koneksi,
+            actor_role,
+            "audit_trail",
+            "[GAGAL] Tidak berwenang melihat riwayat perubahan.",
+        )
     if task_id is not None:
         return ambil_history_theo_task(koneksi, task_id)
     return ambil_semua_history(koneksi)

@@ -13,7 +13,9 @@ from planpulse.cli.tampilan import (
     minta_pilihan,
     minta_teks,
     pilih_dari_daftar,
+    saring_opsi_menu,
 )
+from planpulse.config import ROLE_PERMISSIONS
 from planpulse.repositories.koneksi import KoneksiMariaDB
 from planpulse.services import akun
 
@@ -106,15 +108,50 @@ def _alur_ubah_akun(koneksi: KoneksiMariaDB, user: dict) -> None:
 
 
 def _alur_ubah_role(koneksi: KoneksiMariaDB, user: dict) -> None:
-    """Ubah role pengguna dan tampilkan ringkasan hak akses role tersebut."""
+    """Ubah role pengguna atau atur matriks hak akses role_permissions (FR-12)."""
     cetak_judul("UBAH ROLE & HAK AKSES")
     _tampilkan_daftar_akun(koneksi)
 
     # Tampilkan ringkasan hak akses per role agar Tim IT mudah memeriksa matriks
     print("\nRingkasan hak akses per role:")
     for r in akun.tampilkan_daftar_role():
-        perms = [k for k, v in akun.get_role_permissions(r).items() if v]
+        perms = [k for k, v in akun.get_role_permissions(r, koneksi).items() if v]
         print(f"  {r:<12}: {', '.join(perms) if perms else '-'}")
+
+    print("\n1. Ubah Role Pengguna")
+    print("2. Atur Hak Akses Role (role_permissions)")
+    print("0. Kembali")
+    aksi = minta_pilihan(2)
+    if aksi == 0:
+        return
+
+    if aksi == 2:
+        target_role = pilih_dari_daftar("Pilih role", tuple(akun.tampilkan_daftar_role()))
+        if target_role is None:
+            return
+        fitur = pilih_dari_daftar(
+            "Pilih fitur yang diatur", tuple(ROLE_PERMISSIONS["PM"].keys())
+        )
+        if fitur is None:
+            return
+        aktif = konfirmasi(f"Izinkan fitur '{fitur}' untuk role {target_role}?")
+        try:
+            rows = akun.atur_hak_akses(
+                koneksi,
+                role=target_role,
+                fitur=fitur,
+                aktif=aktif,
+                actor_id=int(user["user_id"]),
+                actor_role=str(user["role"]),
+            )
+            status_teks = "diaktifkan" if aktif else "dicabut"
+            if rows > 0:
+                cetak_ok(f"Hak akses '{fitur}' untuk role {target_role} {status_teks}.")
+            else:
+                print("Tidak ada perubahan hak akses (status sudah sesuai).")
+        except (ValueError, PermissionError) as e:
+            cetak_gagal(str(e))
+        return
 
     user_id = minta_angka("\nMasukkan User ID yang diubah rolenya (Enter untuk batal): ", opsional=True)
     if user_id is None:
@@ -168,25 +205,27 @@ def _alur_nonaktifkan_akun(koneksi: KoneksiMariaDB, user: dict) -> None:
 
 def jalankan_menu_it(koneksi: KoneksiMariaDB, user: dict) -> None:
     """Jalankan loop menu utama untuk peran Tim IT."""
-    opsi = [
-        "Tambah Akun",
-        "Ubah Akun",
-        "Ubah Role & Hak Akses",
-        "Nonaktifkan Akun",
+    daftar_opsi: list[tuple[str, str | None, str]] = [
+        ("Tambah Akun", "kelola_akun", "tambah"),
+        ("Ubah Akun", "kelola_akun", "ubah"),
+        ("Ubah Role & Hak Akses", "ubah_role", "ubah_role"),
+        ("Nonaktifkan Akun", "kelola_akun", "nonaktifkan"),
     ]
 
     while True:
-        cetak_menu(opsi, f"MENU TIM IT — {user['nama']}")
-        pilih = minta_pilihan(len(opsi))
+        opsi_aktif = saring_opsi_menu(user, daftar_opsi)
+        cetak_menu([item[0] for item in opsi_aktif], f"MENU TIM IT — {user['nama']}")
+        pilih = minta_pilihan(len(opsi_aktif))
 
         if pilih == 0:
             print("Logout berhasil.")
             break
-        elif pilih == 1:
+        aksi = opsi_aktif[pilih - 1][2]
+        if aksi == "tambah":
             _alur_tambah_akun(koneksi, user)
-        elif pilih == 2:
+        elif aksi == "ubah":
             _alur_ubah_akun(koneksi, user)
-        elif pilih == 3:
+        elif aksi == "ubah_role":
             _alur_ubah_role(koneksi, user)
-        elif pilih == 4:
+        elif aksi == "nonaktifkan":
             _alur_nonaktifkan_akun(koneksi, user)

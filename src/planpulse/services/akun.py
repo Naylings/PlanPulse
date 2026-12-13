@@ -12,19 +12,26 @@ from planpulse.repositories.koneksi import KoneksiMariaDB
 from planpulse.repositories.user_repo import (
     ambil_daftar_role_users,
     ambil_status_aktif_user,
+    ambil_user_theo_email,
     cek_email_terdaftar,
+    hapus_role_permission,
     hitung_user_aktif,
     nonaktifkan_user,
+    tambah_role_permission,
     tambah_user,
     ubah_user,
 )
 from planpulse.services.audit import catat_perubahan
+from planpulse.services.auth import ambil_hak_akses, periksa_hak_akses
 from planpulse.utils.keamanan import buat_salt, hash_password
 from planpulse.utils.validators import (
     validasi_bukan_kosong,
     validasi_email,
+    validasi_nilai_dalam_tuple,
     validasi_role,
 )
+
+_FITUR_VALID = tuple(ROLE_PERMISSIONS["PM"].keys())
 
 
 def tampilkan_daftar_role() -> list[str]:
@@ -32,15 +39,26 @@ def tampilkan_daftar_role() -> list[str]:
     return ["PM", "KOORDINATOR", "PIC", "ADMIN", "IT"]
 
 
-def cek_permission(role: str, fitur: str) -> bool:
+def cek_permission(
+    role: str, fitur: str, koneksi: KoneksiMariaDB | None = None
+) -> bool:
     """Cek apakah role memiliki hak akses pada fitur tertentu."""
-    return bool(ROLE_PERMISSIONS.get(role, {}).get(fitur, False))
+    return bool(ambil_hak_akses(role, koneksi).get(fitur, False))
 
 
-def _pastikan_hak_kelola_akun(actor_role: str | None, fitur: str = "kelola_akun") -> None:
+def _pastikan_hak_kelola_akun(
+    actor_role: str | None,
+    fitur: str = "kelola_akun",
+    koneksi: KoneksiMariaDB | None = None,
+) -> None:
     # Jika actor_role dikirim dari CLI, pastikan hanya role berwenang (IT) yang boleh jalan
-    if actor_role is not None and not cek_permission(actor_role, fitur):
-        raise PermissionError("[GAGAL] Tidak berwenang mengelola akun atau role.")
+    if actor_role is not None:
+        periksa_hak_akses(
+            koneksi,
+            actor_role,
+            fitur,
+            "[GAGAL] Tidak berwenang mengelola akun atau role.",
+        )
 
 
 def tambah_akun(
@@ -54,7 +72,7 @@ def tambah_akun(
     actor_role: str | None = None,
 ) -> int:
     """Tambah akun pengguna baru ke database (hanya Tim IT)."""
-    _pastikan_hak_kelola_akun(actor_role, "kelola_akun")
+    _pastikan_hak_kelola_akun(actor_role, "kelola_akun", koneksi)
 
     # Validasi seluruh input wajib sebelum menyentuh database
     valid, pesan = validasi_bukan_kosong(nama, "nama")
@@ -105,18 +123,29 @@ def ubah_akun(
     actor_role: str | None = None,
 ) -> int:
     """Update data akun pengguna (hanya Tim IT)."""
-    _pastikan_hak_kelola_akun(actor_role, "kelola_akun")
+    _pastikan_hak_kelola_akun(actor_role, "kelola_akun", koneksi)
+
+    if nama is not None:
+        valid, pesan = validasi_bukan_kosong(nama, "nama")
+        if not valid:
+            raise ValueError(pesan)
 
     if role is not None:
-        _pastikan_hak_kelola_akun(actor_role, "ubah_role")
+        _pastikan_hak_kelola_akun(actor_role, "ubah_role", koneksi)
         valid, pesan = validasi_role(role)
         if not valid:
             raise ValueError(pesan)
 
     if email is not None:
+        valid, pesan = validasi_bukan_kosong(email, "email")
+        if not valid:
+            raise ValueError(pesan)
         valid, pesan = validasi_email(email)
         if not valid:
             raise ValueError(pesan)
+        pengguna_lain = ambil_user_theo_email(koneksi, email)
+        if isinstance(pengguna_lain, tuple) and int(pengguna_lain[0]) != int(user_id):
+            raise ValueError("Email sudah terdaftar oleh pengguna lain.")
 
     salt: str | None = None
     password_hash: str | None = None
@@ -150,7 +179,7 @@ def nonaktifkan_akun(
     actor_role: str | None = None,
 ) -> int:
     """Nonaktifkan akun pengguna (set aktif = 0) tanpa menghapus data."""
-    _pastikan_hak_kelola_akun(actor_role, "kelola_akun")
+    _pastikan_hak_kelola_akun(actor_role, "kelola_akun", koneksi)
 
     user = ambil_status_aktif_user(koneksi, user_id)
     if not user:
@@ -184,7 +213,7 @@ def ubah_role_dan_permission(
     actor_role: str | None = None,
 ) -> int:
     """Ubah role pengguna (hanya Tim IT)."""
-    _pastikan_hak_kelola_akun(actor_role, "ubah_role")
+    _pastikan_hak_kelola_akun(actor_role, "ubah_role", koneksi)
 
     valid, pesan = validasi_role(role_baru)
     if not valid:
@@ -201,6 +230,44 @@ def ubah_role_dan_permission(
     return affected
 
 
-def get_role_permissions(role: str) -> dict[str, bool]:
+def atur_hak_akses(
+    koneksi: KoneksiMariaDB,
+    role: str,
+    fitur: str,
+    aktif: bool,
+    actor_id: int | None = None,
+    actor_role: str | None = None,
+) -> int:
+    """Aktifkan atau cabut hak akses fitur untuk suatu role pada tabel role_permissions."""
+    _pastikan_hak_kelola_akun(actor_role, "ubah_role", koneksi)
+
+    valid, pesan = validasi_role(role)
+    if not valid or role is None:
+        raise ValueError(pesan or "Role wajib diisi.")
+
+    valid, pesan = validasi_nilai_dalam_tuple(fitur, _FITUR_VALID, "fitur")
+    if not valid or fitur is None:
+        raise ValueError(pesan or "Fitur wajib diisi.")
+
+    if aktif:
+        affected = tambah_role_permission(koneksi, role, fitur)
+        aksi = "Memberikan"
+    else:
+        affected = hapus_role_permission(koneksi, role, fitur)
+        aksi = "Mencabut"
+
+    if affected > 0 and actor_id is not None:
+        catat_perubahan(
+            koneksi,
+            None,
+            actor_id,
+            f"{aksi} hak akses '{fitur}' untuk role {role}",
+        )
+    return affected
+
+
+def get_role_permissions(
+    role: str, koneksi: KoneksiMariaDB | None = None
+) -> dict[str, bool]:
     """Kembalikan dictionary permission untuk role tertentu."""
-    return dict(ROLE_PERMISSIONS.get(role, {}))
+    return ambil_hak_akses(role, koneksi)

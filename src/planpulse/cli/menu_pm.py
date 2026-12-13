@@ -20,6 +20,7 @@ from planpulse.cli.tampilan import (
     pilih_dari_daftar,
     pilih_prioritas,
     pilih_status_event,
+    saring_opsi_menu,
     tampilkan_detail_tugas,
 )
 from planpulse.config import STATUS_ESKALASI, STATUS_TUGAS
@@ -188,6 +189,7 @@ def _alur_kelola_tugas(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
     actor_id = _ekstrak_user_id(user)
     if actor_id is None:
         return
+    actor_role = str(user.get("role", ""))
 
     while True:
         cetak_menu(
@@ -243,6 +245,7 @@ def _alur_kelola_tugas(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
                     pic_id,
                     deadline,
                     prioritas,
+                    actor_role=actor_role,
                 )
                 if rows > 0:
                     cetak_ok(f"Tugas {task_id} berhasil dibuat.")
@@ -275,6 +278,7 @@ def _alur_kelola_tugas(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
                     deskripsi=deskripsi,
                     prioritas=prioritas,
                     status=status,
+                    actor_role=actor_role,
                 )
                 if rows > 0:
                     cetak_ok(f"Tugas {task_id} berhasil diperbarui.")
@@ -285,7 +289,7 @@ def _alur_kelola_tugas(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
                 if not konfirmasi(f"Yakin menghapus tugas {task_id}?"):
                     print("Penghapusan dibatalkan.")
                     continue
-                rows = tugas.hapus_tugas(koneksi, task_id)
+                rows = tugas.hapus_tugas(koneksi, task_id, actor_role=actor_role)
                 if rows > 0:
                     cetak_ok(f"Tugas {task_id} berhasil dihapus.")
                 else:
@@ -293,7 +297,9 @@ def _alur_kelola_tugas(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
             elif pilih == 6:
                 task_id = minta_teks("Task ID: ")
                 item = minta_teks("Nama item checklist: ")
-                rows = tugas.tambah_checklist(koneksi, task_id, item)
+                rows = tugas.tambah_checklist(
+                    koneksi, task_id, item, actor_role=actor_role
+                )
                 if rows > 0:
                     cetak_ok("Item checklist berhasil ditambahkan.")
                 else:
@@ -310,6 +316,7 @@ def _alur_kelola_tugas(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
                     nama_file,
                     path_sumber,
                     diunggah_oleh=actor_id,
+                    actor_role=actor_role,
                 )
                 if rows > 0:
                     cetak_ok("Lampiran tugas berhasil disimpan.")
@@ -374,68 +381,79 @@ def _alur_kendala_eskalasi(
     if status_baru is None:
         return
     keputusan = minta_teks("Catatan keputusan / tindak lanjut: ")
-    updated = status_kendala.tindak_lanjut(
-        koneksi,
-        issue_id,
-        actor_id,
-        f"[{status_baru}] {keputusan}",
-    )
-    if updated > 0:
-        cetak_ok(f"Kendala {issue_id} diperbarui menjadi '{status_baru}'.")
-    else:
-        cetak_gagal(f"Kendala {issue_id} tidak ditemukan.")
+    try:
+        updated = status_kendala.tindak_lanjut(
+            koneksi,
+            issue_id,
+            actor_id,
+            f"[{status_baru}] {keputusan}",
+            actor_role=str(user.get("role", "")),
+        )
+        if updated > 0:
+            cetak_ok(f"Kendala {issue_id} diperbarui menjadi '{status_baru}'.")
+        else:
+            cetak_gagal(f"Kendala {issue_id} tidak ditemukan.")
+    except PermissionError as e:
+        cetak_gagal(str(e))
 
 
-def _alur_riwayat_perubahan(koneksi: KoneksiMariaDB) -> None:
+def _alur_riwayat_perubahan(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None:
     """Tampilkan riwayat perubahan (audit trail) hanya-baca untuk PM (FR-03)."""
     cetak_judul("RIWAYAT PERUBAHAN (AUDIT TRAIL)")
     task_id = minta_teks("Filter Task ID (kosongkan untuk semua): ", wajib=False) or None
-    rows = audit.tampilkan_riwayat(koneksi, task_id=task_id)
-    if task_id is None:
-        cetak_tabel(["History ID", "Pengguna", "Tugas", "Perubahan", "Waktu"], rows)
-    else:
-        cetak_tabel(["History ID", "Pengguna", "Perubahan", "Waktu"], rows)
+    try:
+        rows = audit.tampilkan_riwayat(
+            koneksi, task_id=task_id, actor_role=str(user.get("role", ""))
+        )
+        if task_id is None:
+            cetak_tabel(["History ID", "Pengguna", "Tugas", "Perubahan", "Waktu"], rows)
+        else:
+            cetak_tabel(["History ID", "Pengguna", "Perubahan", "Waktu"], rows)
+    except PermissionError as e:
+        cetak_gagal(str(e))
 
 
 def jalankan_menu_pm(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None:
     """Jalankan loop menu utama untuk peran Project Manager (PM)."""
-    opsi = [
-        "Dashboard",
-        "Filter / Cari Tugas",
-        "Tugas Kritis / Terlambat",
-        "Kelola Event & Divisi",
-        "Kelola Tugas",
-        "Kendala & Eskalasi",
-        "Laporan (PDF/CSV)",
-        "Riwayat Perubahan (Audit Trail)",
-        "Notifikasi",
+    daftar_opsi: list[tuple[str, str | None, str]] = [
+        ("Dashboard", "dashboard", "dashboard"),
+        ("Filter / Cari Tugas", "filter_cari", "filter_cari"),
+        ("Tugas Kritis / Terlambat", "dashboard", "kritis"),
+        ("Kelola Event & Divisi", "kelola_event", "event_divisi"),
+        ("Kelola Tugas", "kelola_tugas", "tugas"),
+        ("Kendala & Eskalasi", "kelola_tugas", "kendala"),
+        ("Laporan (PDF/CSV)", "laporan", "laporan"),
+        ("Riwayat Perubahan (Audit Trail)", "audit_trail", "audit"),
+        ("Notifikasi", None, "notifikasi"),
     ]
     nama_user = str(user.get("nama", "PM"))
 
     while True:
-        cetak_menu(opsi, f"MENU PM — {nama_user}")
-        pilih = minta_pilihan(len(opsi))
+        opsi_aktif = saring_opsi_menu(user, daftar_opsi)
+        cetak_menu([item[0] for item in opsi_aktif], f"MENU PM — {nama_user}")
+        pilih = minta_pilihan(len(opsi_aktif))
 
         if pilih == 0:
             print("Logout berhasil.")
             break
-        elif pilih == 1:
+        aksi = opsi_aktif[pilih - 1][2]
+        if aksi == "dashboard":
             monitoring.tampilkan_dashboard(koneksi)
-        elif pilih == 2:
+        elif aksi == "filter_cari":
             alur_filter_cari_tugas(koneksi)
-        elif pilih == 3:
+        elif aksi == "kritis":
             cetak_judul("TUGAS KRITIS / TERLAMBAT")
             kritis = status_kendala.cek_tugas_kritis(koneksi)
             cetak_tabel(["Task ID", "Nama Tugas", "Deadline", "Divisi", "PIC"], kritis)
-        elif pilih == 4:
+        elif aksi == "event_divisi":
             _alur_kelola_event_divisi(koneksi, user)
-        elif pilih == 5:
+        elif aksi == "tugas":
             _alur_kelola_tugas(koneksi, user)
-        elif pilih == 6:
+        elif aksi == "kendala":
             _alur_kendala_eskalasi(koneksi, user)
-        elif pilih == 7:
+        elif aksi == "laporan":
             alur_laporan(koneksi, user)
-        elif pilih == 8:
-            _alur_riwayat_perubahan(koneksi)
-        elif pilih == 9:
+        elif aksi == "audit":
+            _alur_riwayat_perubahan(koneksi, user)
+        elif aksi == "notifikasi":
             alur_notifikasi(koneksi, user)
