@@ -149,6 +149,10 @@ class TestTindakLanjutEskalasiPP042(unittest.TestCase):
 class TestAuditTrailPP043(unittest.TestCase):
     """Menguji audit.catat_perubahan() dari mutasi tugas dan akses baca-saja (PP-043)."""
 
+    @patch(
+        "planpulse.services.tugas.ambil_status_aktif_user",
+        return_value=("PIC", 1),
+    )
     @patch("planpulse.services.tugas.catat_perubahan")
     @patch("planpulse.services.tugas.hapus_attachment", return_value=1)
     @patch("planpulse.services.tugas.repo_ubah_checklist", return_value=1)
@@ -165,6 +169,7 @@ class TestAuditTrailPP043(unittest.TestCase):
         _mock_ubah_cl: MagicMock,
         _mock_hapus_att: MagicMock,
         mock_audit: MagicMock,
+        mock_ambil_status_aktif_user: MagicMock,
     ) -> None:
         koneksi = MagicMock()
         tugas.buat_tugas(

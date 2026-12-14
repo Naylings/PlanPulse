@@ -10,6 +10,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from planpulse.config import ATTACHMENTS_DIR, STATUS_TUGAS
+from planpulse.repositories.user_repo import ambil_status_aktif_user
 from planpulse.repositories.task_repo import (
     ambil_attachment_theo_task,
     ambil_checklist_theo_task,
@@ -33,6 +34,12 @@ from planpulse.repositories.task_repo import (
 from planpulse.services.audit import catat_perubahan
 from planpulse.services.auth import ambil_hak_akses, periksa_hak_akses
 from planpulse.utils.file_handler import salin_lampiran
+from planpulse.utils.validators import (
+    validasi_bukan_kosong,
+    validasi_prioritas,
+    validasi_status_tugas,
+    validasi_tanggal_YYYY_MM_DD,
+)
 
 
 def _pastikan_hak_kelola_tugas(
@@ -80,17 +87,47 @@ def buat_tugas(
     actor_division_id: str | None = None,
     actor_id: int | None = None,
 ) -> int:
-    """Buat tugas SOP baru.
+    """Buat tugas SOP baru dengan validasi PIC aktif."""
 
-    Hanya KOORDINATOR bisa buat di divisinya, PM bisa semua.
-    PIC harus pengguna aktif.
-    """
     _pastikan_hak_kelola_tugas(
         koneksi,
         actor_role,
         actor_division_id=actor_division_id,
         division_id=division_id,
     )
+
+    for nilai, field in (
+        (nama, "nama tugas"),
+        (deskripsi, "deskripsi"),
+        (event_id, "event_id"),
+        (division_id, "division_id"),
+    ):
+        valid, pesan = validasi_bukan_kosong(nilai, field)
+        if not valid:
+            raise ValueError(pesan)
+
+    valid, pesan = validasi_prioritas(prioritas)
+    if not valid:
+        raise ValueError(pesan)
+
+    valid, pesan = validasi_status_tugas(status)
+    if not valid:
+        raise ValueError(pesan)
+
+    valid, pesan = validasi_tanggal_YYYY_MM_DD(
+        str(deadline), "deadline"
+    )
+    if not valid or deadline is None:
+        raise ValueError(pesan or "Deadline wajib diisi.")
+
+    pic = ambil_status_aktif_user(koneksi, pic_id)
+
+    if not pic:
+        raise ValueError("PIC tidak ditemukan.")
+
+    if pic[0] != "PIC" or not bool(pic[1]):
+        raise ValueError("PIC harus pengguna aktif dengan role PIC.")
+
     rows = tambah_task(
         koneksi,
         task_id,
@@ -103,8 +140,13 @@ def buat_tugas(
         prioritas,
         status,
     )
+
     if rows > 0 and actor_id is not None:
-        catat_perubahan(koneksi, task_id, actor_id, f"Membuat tugas {task_id}: {nama}")
+        catat_perubahan(
+            koneksi, task_id, actor_id,
+            f"Membuat tugas {task_id}: {nama}"
+        )
+
     return rows
 
 
@@ -117,22 +159,85 @@ def ubah_tugas(
     status: str | None = None,
     actor_role: str | None = None,
     actor_division_id: str | None = None,
+    event_id: str | None = None,
+    division_id: str | None = None,
+    pic_id: int | None = None,
+    deadline=None,
     actor_id: int | None = None,
 ) -> int:
-    """Update data tugas.
+    """Update data tugas SOP."""
 
-    Hanya KOORDINATOR (divisi) atau PM yang boleh ubah.
-    """
     _pastikan_hak_kelola_tugas(
         koneksi,
         actor_role,
         actor_division_id=actor_division_id,
+        division_id=division_id,
         task_id=task_id,
     )
-    rows = ubah_task(koneksi, task_id, nama, deskripsi, prioritas, status)
+
+    if nama is not None:
+        valid, pesan = validasi_bukan_kosong(nama, "nama tugas")
+        if not valid:
+            raise ValueError(pesan)
+
+    if deskripsi is not None:
+        valid, pesan = validasi_bukan_kosong(deskripsi, "deskripsi")
+        if not valid:
+            raise ValueError(pesan)
+
+    if event_id is not None:
+        valid, pesan = validasi_bukan_kosong(event_id, "event_id")
+        if not valid:
+            raise ValueError(pesan)
+
+    if division_id is not None:
+        valid, pesan = validasi_bukan_kosong(division_id, "division_id")
+        if not valid:
+            raise ValueError(pesan)
+
+    if prioritas is not None:
+        valid, pesan = validasi_prioritas(prioritas)
+        if not valid:
+            raise ValueError(pesan)
+
+    if status is not None:
+        valid, pesan = validasi_status_tugas(status)
+        if not valid:
+            raise ValueError(pesan)
+
+    if deadline is not None:
+        valid, pesan = validasi_tanggal_YYYY_MM_DD(
+            str(deadline), "deadline"
+        )
+        if not valid:
+            raise ValueError(pesan)
+
+    if pic_id is not None:
+        pic = ambil_status_aktif_user(koneksi, pic_id)
+        if not pic or pic[0] != "PIC" or not bool(pic[1]):
+            raise ValueError("PIC harus pengguna aktif dengan role PIC.")
+
+    rows = ubah_task(
+        koneksi,
+        task_id,
+        nama,
+        deskripsi,
+        prioritas,
+        status,
+        event_id,
+        division_id,
+        pic_id,
+        deadline,
+    )
+
     if rows > 0 and actor_id is not None:
-        catat_perubahan(koneksi, task_id, actor_id, f"Mengubah data tugas {task_id}")
+        catat_perubahan(
+            koneksi, task_id, actor_id,
+            f"Mengubah data tugas {task_id}"
+        )
+
     return rows
+
 
 
 def hapus_tugas(

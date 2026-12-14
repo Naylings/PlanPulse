@@ -305,9 +305,15 @@ class TestPenegakanHakAksesServicesPP024(unittest.TestCase):
                 koneksi, "EV901", "Event", "2026-12-20", actor_id=4, actor_role="ADMIN"
             )
 
+    @patch(
+        "planpulse.services.tugas.ambil_status_aktif_user",
+        return_value=("PIC", 1),
+    )
     @patch("planpulse.services.tugas.tambah_task", return_value=1)
     def test_koordinator_hanya_kelola_tugas_divisinya(
-        self, mock_tambah_task: MagicMock
+        self,
+        mock_tambah_task: MagicMock,
+        mock_ambil_status_aktif_user: MagicMock,
     ) -> None:
         koneksi = MagicMock()
         self.assertEqual(
