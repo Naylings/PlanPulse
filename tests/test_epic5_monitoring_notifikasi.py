@@ -7,13 +7,14 @@ from __future__ import annotations
 import contextlib
 import io
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from unittest.mock import MagicMock, patch
+from zoneinfo import ZoneInfo
 
+from planpulse.cli import tampilan
 from planpulse.repositories import notification_repo, task_repo
 from planpulse.repositories.koneksi import KoneksiMariaDB, load_config
 from planpulse.services import monitoring, notifikasi
-from planpulse.cli import tampilan
 from planpulse.utils.search_sort import linear_search_keyword
 
 
@@ -98,11 +99,11 @@ class TestDashboardPP051(unittest.TestCase):
 class TestSearchingSortingFilterPP052To054(unittest.TestCase):
     """Menguji searching, sorting, dan filter kombinasi + kata kunci."""
 
-    SAMPLE_SORTIR = [
+    SAMPLE_SORTIR = (
         ("T003", "Registrasi peserta", date(2026, 12, 15), "Rendah", "Belum Dimulai", "PIC Sinta", "Humas"),
         ("T001", "Siapkan venue utama", date(2026, 12, 10), "Tinggi", "Sedang Dikerjakan", "PIC Raihan", "Acara"),
         ("T002", "Konfirmasi pembicara", date(2026, 12, 12), "Sedang", "Selesai", "PIC Raihan", "Acara"),
-    ]
+    )
 
     def test_linear_search_kosong_dan_cari_tugas(self) -> None:
         self.assertIsNone(linear_search_keyword(["Siapkan venue"], ""))
@@ -246,12 +247,14 @@ class TestNotifikasiPP055AndPP056(unittest.TestCase):
 
     def test_tandai_dibaca_cek_kepemilikan_dan_semua(self) -> None:
         koneksi = MagicMock()
-        with patch(
-            "planpulse.services.notifikasi.ambil_notification_theo_id",
-            return_value=[(10, 7, "T003", "Deadline", "Pesan", 0, "2026-12-14")],
+        with (
+            patch(
+                "planpulse.services.notifikasi.ambil_notification_theo_id",
+                return_value=[(10, 7, "T003", "Deadline", "Pesan", 0, "2026-12-14")],
+            ),
+            self.assertRaises(PermissionError),
         ):
-            with self.assertRaises(PermissionError):
-                notifikasi.tandai_notifikasi_dibaca(koneksi, 10, user_id=3)
+            notifikasi.tandai_notifikasi_dibaca(koneksi, 10, user_id=3)
 
         with (
             patch(
@@ -326,7 +329,7 @@ class TestIntegrasiEpic5Database(unittest.TestCase):
     def test_alur_lengkap_epic5_pada_mariadb(self) -> None:
         event_id = "EV599"
         task_ids = ("T599A", "T599B")
-        hari_ini = date.today()
+        hari_ini = datetime.now(ZoneInfo("Asia/Jakarta")).date()
         dibuat_notif_ids: list[int] = []
 
         try:

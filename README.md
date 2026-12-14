@@ -417,11 +417,11 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
   - Acceptance: koordinator harus pengguna aktif berrole `KOORDINATOR`; perubahan tercatat di riwayat.
 - [x] **PP-031 — Buat & ubah tugas SOP (2.2)**: nama, deskripsi, event, divisi, PIC, deadline, prioritas.
   - Acceptance: Koordinator hanya dapat membuat tugas di divisinya; PM dapat semua; PIC harus pengguna aktif.
-- [ ] **PP-032 — Checklist tugas**: item bebas per tugas agar sesuai format SOP tiap divisi; tandai selesai.
+- [x] **PP-032 — Checklist tugas**: item bebas per tugas agar sesuai format SOP tiap divisi; tandai selesai.
   - Acceptance: jumlah item tidak dibatasi; persentase checklist dapat dihitung.
-- [ ] **PP-033 — Lampiran tugas**: salin berkas ke `attachments/` dengan `open`, simpan path di `task_attachments`.
+- [x] **PP-033 — Lampiran tugas**: salin berkas ke `attachments/` dengan `open`, simpan path di `task_attachments`.
   - Acceptance: berkas dapat dibuka kembali; path tersimpan; file tidak ada → pesan jelas.
-- [ ] **PP-034 — Lihat & terima tugas (2.3)**: daftar dan detail tugas PIC (nama, deskripsi, deadline, prioritas, divisi).
+- [x] **PP-034 — Lihat & terima tugas (2.3)**: daftar dan detail tugas PIC (nama, deskripsi, deadline, prioritas, divisi).
   - Acceptance: PIC hanya melihat tugas miliknya.
 
 ### EPIC 4 — Proses 3.0 Update Status dan Kendala (FR-03, FR-07, FR-09)

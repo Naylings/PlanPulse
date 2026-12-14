@@ -22,7 +22,12 @@ from planpulse.services.notifikasi import (
     tandai_semua_notifikasi_dibaca,
 )
 from planpulse.services.status_kendala import ubah_status_tugas
-from planpulse.services.tugas import daftar_checklist, daftar_lampiran, detail_tugas
+from planpulse.services.tugas import (
+    daftar_checklist,
+    daftar_lampiran,
+    detail_tugas,
+    hitung_persentase_checklist,
+)
 
 
 def cetak_judul(judul: str) -> None:
@@ -190,7 +195,7 @@ def tampilkan_detail_tugas(koneksi: KoneksiMariaDB, task_id: str) -> bool:
     print("\nChecklist:")
     if checklists:
         selesai_count = sum(1 for c in checklists if c[2])
-        persen = round(selesai_count / len(checklists) * 100, 1)
+        persen = hitung_persentase_checklist(koneksi, task_id)
         print(f"Progres checklist: {selesai_count}/{len(checklists)} ({persen}%)")
         cetak_tabel(
             ["Checklist ID", "Item", "Status"],

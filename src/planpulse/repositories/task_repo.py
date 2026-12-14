@@ -357,6 +357,10 @@ def ubah_task(
     deskripsi: str | None = None,
     prioritas: str | None = None,
     status: str | None = None,
+    event_id: str | None = None,
+    division_id: str | None = None,
+    pic_id: int | None = None,
+    deadline: str | None = None,
 ) -> int:
     """Update data tugas."""
     updates: list[str] = []
@@ -374,6 +378,18 @@ def ubah_task(
     if status is not None:
         updates.append("status = ?")
         params.append(status)
+    if event_id is not None:
+        updates.append("event_id = ?")
+        params.append(event_id)
+    if division_id is not None:
+        updates.append("division_id = ?")
+        params.append(division_id)
+    if pic_id is not None:
+        updates.append("pic_id = ?")
+        params.append(pic_id)
+    if deadline is not None:
+        updates.append("deadline = ?")
+        params.append(deadline)
 
     if not updates:
         return 0
@@ -387,29 +403,6 @@ def hapus_task(koneksi: KoneksiMariaDB, task_id: str) -> int:
     """Hapus tugas dari database (checklist dan lampiran ikut terhapus CASCADE)."""
     query = "DELETE FROM tasks WHERE task_id = ?"
     return koneksi.delete(query, (task_id,))
-
-
-def ambil_checklist_theo_task(koneksi: KoneksiMariaDB, task_id: str) -> list[tuple]:
-    """Ambil checklist untuk tugas tertentu."""
-    query = "SELECT checklist_id, item, selesai FROM task_checklists WHERE task_id = ?"
-    return koneksi.select(query, (task_id,))
-
-
-def tambah_checklist(
-    koneksi: KoneksiMariaDB, task_id: str, item: str, selesai: bool = False
-) -> int:
-    """Tambah checklist item untuk tugas."""
-    query = "INSERT INTO task_checklists (task_id, item, selesai) VALUES (?, ?, ?)"
-    return koneksi.insert(query, (task_id, item, selesai))
-
-
-def ubah_checklist(
-    koneksi: KoneksiMariaDB, checklist_id: int, selesai: bool
-) -> int:
-    """Update status selesai pada checklist item."""
-    query = "UPDATE task_checklists SET selesai = ? WHERE checklist_id = ?"
-    return koneksi.update(query, (selesai, checklist_id))
-
 
 
 def ambil_checklist_theo_task(
