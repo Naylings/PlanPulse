@@ -164,7 +164,7 @@ def jalankan_menu_pic(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None:
         pilih = minta_pilihan(len(opsi_aktif))
 
         if pilih == 0:
-            print("Logout berhasil.")
+            cetak_ok("Logout berhasil.")
             break
         aksi = opsi_aktif[pilih - 1][2]
         if aksi == "tugas_saya":

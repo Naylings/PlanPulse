@@ -7,6 +7,7 @@ from planpulse.cli.tampilan import (
     cetak_gagal,
     cetak_judul,
     cetak_menu,
+    cetak_ok,
     cetak_tabel,
     minta_pilihan,
     minta_teks,
@@ -83,7 +84,7 @@ def jalankan_menu_admin(koneksi: KoneksiMariaDB, user: dict) -> None:
         pilih = minta_pilihan(len(opsi_aktif))
 
         if pilih == 0:
-            print("Logout berhasil.")
+            cetak_ok("Logout berhasil.")
             break
         aksi = opsi_aktif[pilih - 1][2]
         if aksi == "progres":

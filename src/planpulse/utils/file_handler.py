@@ -48,7 +48,7 @@ def tulis_file(path: str, konten: str, mode: str = "w") -> bool:
             f.write(konten)
         return True
     except OSError as e:
-        print(f"Gagal menulis file {path}: {e}")
+        print(f"[GAGAL] Gagal menulis file {path}: {e}")
         return False
 
 
@@ -70,10 +70,10 @@ def salin_lampiran(path_sumber: str, path_tujuan: str) -> bool:
             dst.write(src.read())
         return True
     except FileNotFoundError:
-        print(f"File sumber tidak ditemukan: {path_sumber}")
+        print(f"[GAGAL] File sumber tidak ditemukan: {path_sumber}")
         return False
     except OSError as e:
-        print(f"Gagal menyalin lampiran: {e}")
+        print(f"[GAGAL] Gagal menyalin lampiran: {e}")
         return False
 
 
@@ -97,5 +97,5 @@ def buat_log_aktivitas(path_log: str, pesan: str, user_id: int | None = None) ->
         konten = f"[{timestamp}] {user_info}{pesan}\n"
         return tulis_file(path_log, konten, mode="a")
     except OSError as e:
-        print(f"Gagal membuat log: {e}")
+        print(f"[GAGAL] Gagal membuat log: {e}")
         return False

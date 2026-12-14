@@ -469,9 +469,9 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
   - Acceptance: fitur utama ≤ 2 detik.
 - [ ] **PP-071 — Umpan balik dan kemudahan (NFR-O-01, NFR-US-01/02)**: seragamkan pesan `[OK]/[GAGAL]`; uji orientasi dengan 2–3 orang di luar tim.
   - Acceptance: pengguna baru menyelesaikan skenario update status dalam < 15 menit orientasi.
-- [ ] **PP-072 — Integrasi seluruh module**: hubungkan menu per role ke services.
+- [x] **PP-072 — Integrasi seluruh module**: hubungkan menu per role ke services.
   - Acceptance: alur utama berjalan dari login sampai laporan.
-- [ ] **PP-073 — Uji penerimaan dan demonstrasi**: satu skenario per FR (bagian 12) + uji hak akses.
+- [x] **PP-073 — Uji penerimaan dan demonstrasi**: satu skenario per FR (bagian 12) + uji hak akses.
   - Acceptance: 12 FR lulus.
 - [ ] **PP-074 — Dokumentasi**: lengkapi Bab 9 (arsitektur, UI, database), Bab 10 (implementasi), Bab 11 (pengujian) SKPL; catat deviasi web → CLI.
   - Acceptance: anggota lain dapat menjalankan proyek dari README.

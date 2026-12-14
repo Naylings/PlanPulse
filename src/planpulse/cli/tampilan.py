@@ -135,12 +135,18 @@ def konfirmasi(pesan: str) -> bool:
 
 def cetak_ok(pesan: str) -> None:
     """Tampilkan pesan sukses seragam sesuai NFR-O-01."""
-    print(f"[OK] {pesan}")
+    if pesan.startswith("[OK]"):
+        print(pesan)
+    else:
+        print(f"[OK] {pesan}")
 
 
 def cetak_gagal(pesan: str) -> None:
     """Tampilkan pesan gagal seragam sesuai NFR-O-01."""
-    print(f"[GAGAL] {pesan}")
+    if pesan.startswith("[GAGAL]"):
+        print(pesan)
+    else:
+        print(f"[GAGAL] {pesan}")
 
 
 def saring_opsi_menu(
