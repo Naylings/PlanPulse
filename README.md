@@ -417,11 +417,11 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
   - Acceptance: koordinator harus pengguna aktif berrole `KOORDINATOR`; perubahan tercatat di riwayat.
 - [x] **PP-031 — Buat & ubah tugas SOP (2.2)**: nama, deskripsi, event, divisi, PIC, deadline, prioritas.
   - Acceptance: Koordinator hanya dapat membuat tugas di divisinya; PM dapat semua; PIC harus pengguna aktif.
-- [ ] **PP-032 — Checklist tugas**: item bebas per tugas agar sesuai format SOP tiap divisi; tandai selesai.
+- [x] **PP-032 — Checklist tugas**: item bebas per tugas agar sesuai format SOP tiap divisi; tandai selesai.
   - Acceptance: jumlah item tidak dibatasi; persentase checklist dapat dihitung.
-- [ ] **PP-033 — Lampiran tugas**: salin berkas ke `attachments/` dengan `open`, simpan path di `task_attachments`.
+- [x] **PP-033 — Lampiran tugas**: salin berkas ke `attachments/` dengan `open`, simpan path di `task_attachments`.
   - Acceptance: berkas dapat dibuka kembali; path tersimpan; file tidak ada → pesan jelas.
-- [ ] **PP-034 — Lihat & terima tugas (2.3)**: daftar dan detail tugas PIC (nama, deskripsi, deadline, prioritas, divisi).
+- [x] **PP-034 — Lihat & terima tugas (2.3)**: daftar dan detail tugas PIC (nama, deskripsi, deadline, prioritas, divisi).
   - Acceptance: PIC hanya melihat tugas miliknya.
 
 ### EPIC 4 — Proses 3.0 Update Status dan Kendala (FR-03, FR-07, FR-09)
@@ -469,9 +469,9 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
   - Acceptance: fitur utama ≤ 2 detik.
 - [ ] **PP-071 — Umpan balik dan kemudahan (NFR-O-01, NFR-US-01/02)**: seragamkan pesan `[OK]/[GAGAL]`; uji orientasi dengan 2–3 orang di luar tim.
   - Acceptance: pengguna baru menyelesaikan skenario update status dalam < 15 menit orientasi.
-- [ ] **PP-072 — Integrasi seluruh module**: hubungkan menu per role ke services.
+- [x] **PP-072 — Integrasi seluruh module**: hubungkan menu per role ke services.
   - Acceptance: alur utama berjalan dari login sampai laporan.
-- [ ] **PP-073 — Uji penerimaan dan demonstrasi**: satu skenario per FR (bagian 12) + uji hak akses.
+- [x] **PP-073 — Uji penerimaan dan demonstrasi**: satu skenario per FR (bagian 12) + uji hak akses.
   - Acceptance: 12 FR lulus.
 - [ ] **PP-074 — Dokumentasi**: lengkapi Bab 9 (arsitektur, UI, database), Bab 10 (implementasi), Bab 11 (pengujian) SKPL; catat deviasi web → CLI.
   - Acceptance: anggota lain dapat menjalankan proyek dari README.

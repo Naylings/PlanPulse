@@ -22,16 +22,6 @@ from planpulse.repositories.koneksi import KoneksiMariaDB
 from planpulse.services import status_kendala, tugas
 
 
-def _ambil_detail_tugas(koneksi: KoneksiMariaDB, task_id: str) -> tuple | None:
-    """Ambil satu baris data tugas berdasarkan task_id."""
-    rows = koneksi.select(
-        "SELECT task_id, nama, deskripsi, event_id, division_id, pic_id, "
-        "deadline, prioritas, status FROM tasks WHERE task_id = ? LIMIT 1",
-        (task_id,),
-    )
-    return rows[0] if rows else None
-
-
 def _ekstrak_user_id(user: dict[str, object]) -> int | None:
     """Ambil dan konversi user_id dari dictionary sesi pengguna."""
     raw_id = user.get("user_id")
@@ -68,9 +58,13 @@ def _alur_tugas_saya(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None:
         wajib=False,
     )
     if task_id:
-        detail = _ambil_detail_tugas(koneksi, task_id)
-        if detail is not None and detail[5] != user_id:
-            cetak_gagal("Tidak berwenang melihat tugas milik PIC lain.")
+        detail = tugas.detail_tugas_pic(koneksi, task_id, user_id)
+        if detail is None:
+            ada = tugas.detail_tugas(koneksi, task_id)
+            if ada is not None:
+                cetak_gagal("Tidak berwenang melihat tugas milik PIC lain.")
+            else:
+                cetak_gagal(f"Tugas {task_id} tidak ditemukan.")
             return
         tampilkan_detail_tugas(koneksi, task_id)
 
@@ -83,11 +77,11 @@ def _alur_update_checklist(koneksi: KoneksiMariaDB, user: dict[str, object]) -> 
 
     cetak_judul("UPDATE CHECKLIST")
     task_id = minta_teks("Masukkan ID Tugas (mis. T001): ")
-    detail = _ambil_detail_tugas(koneksi, task_id)
+    detail = tugas.detail_tugas(koneksi, task_id)
     if detail is None:
         cetak_gagal(f"Tugas {task_id} tidak ditemukan.")
         return
-    if detail[5] != user_id:
+    if int(detail[5]) != user_id:
         cetak_gagal("PIC hanya boleh memperbarui checklist pada tugas miliknya.")
         return
 
@@ -129,7 +123,7 @@ def _alur_lapor_kendala(koneksi: KoneksiMariaDB, user: dict[str, object]) -> Non
 
     cetak_judul("LAPOR KENDALA")
     task_id = minta_teks("Masukkan ID Tugas terkait (mis. T001): ")
-    detail = _ambil_detail_tugas(koneksi, task_id)
+    detail = tugas.detail_tugas(koneksi, task_id)
     if detail is None:
         cetak_gagal(f"Tugas {task_id} tidak ditemukan.")
         return
@@ -170,7 +164,7 @@ def jalankan_menu_pic(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None:
         pilih = minta_pilihan(len(opsi_aktif))
 
         if pilih == 0:
-            print("Logout berhasil.")
+            cetak_ok("Logout berhasil.")
             break
         aksi = opsi_aktif[pilih - 1][2]
         if aksi == "tugas_saya":

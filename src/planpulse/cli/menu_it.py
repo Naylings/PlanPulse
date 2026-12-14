@@ -218,7 +218,7 @@ def jalankan_menu_it(koneksi: KoneksiMariaDB, user: dict) -> None:
         pilih = minta_pilihan(len(opsi_aktif))
 
         if pilih == 0:
-            print("Logout berhasil.")
+            cetak_ok("Logout berhasil.")
             break
         aksi = opsi_aktif[pilih - 1][2]
         if aksi == "tambah":

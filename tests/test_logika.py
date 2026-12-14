@@ -13,12 +13,12 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-import numpy as np  # noqa: E402
+import numpy as np
 
-from planpulse.services import monitoring  # noqa: E402
-from planpulse.services.status_kendala import _boleh_ubah_status  # noqa: E402
-from planpulse.utils.keamanan import hash_password, verifikasi_password  # noqa: E402
-from planpulse.utils.search_sort import (  # noqa: E402
+from planpulse.services import monitoring
+from planpulse.services.status_kendala import _boleh_ubah_status
+from planpulse.utils.keamanan import hash_password, verifikasi_password
+from planpulse.utils.search_sort import (
     binary_search_id,
     insertion_sort_data,
     linear_search_keyword,

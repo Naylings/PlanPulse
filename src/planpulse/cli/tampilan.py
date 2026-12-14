@@ -22,7 +22,12 @@ from planpulse.services.notifikasi import (
     tandai_semua_notifikasi_dibaca,
 )
 from planpulse.services.status_kendala import ubah_status_tugas
-from planpulse.services.tugas import daftar_checklist, daftar_lampiran, detail_tugas
+from planpulse.services.tugas import (
+    daftar_checklist,
+    daftar_lampiran,
+    detail_tugas,
+    hitung_persentase_checklist,
+)
 
 
 def cetak_judul(judul: str) -> None:
@@ -130,12 +135,18 @@ def konfirmasi(pesan: str) -> bool:
 
 def cetak_ok(pesan: str) -> None:
     """Tampilkan pesan sukses seragam sesuai NFR-O-01."""
-    print(f"[OK] {pesan}")
+    if pesan.startswith("[OK]"):
+        print(pesan)
+    else:
+        print(f"[OK] {pesan}")
 
 
 def cetak_gagal(pesan: str) -> None:
     """Tampilkan pesan gagal seragam sesuai NFR-O-01."""
-    print(f"[GAGAL] {pesan}")
+    if pesan.startswith("[GAGAL]"):
+        print(pesan)
+    else:
+        print(f"[GAGAL] {pesan}")
 
 
 def saring_opsi_menu(
@@ -190,7 +201,7 @@ def tampilkan_detail_tugas(koneksi: KoneksiMariaDB, task_id: str) -> bool:
     print("\nChecklist:")
     if checklists:
         selesai_count = sum(1 for c in checklists if c[2])
-        persen = round(selesai_count / len(checklists) * 100, 1)
+        persen = hitung_persentase_checklist(koneksi, task_id)
         print(f"Progres checklist: {selesai_count}/{len(checklists)} ({persen}%)")
         cetak_tabel(
             ["Checklist ID", "Item", "Status"],

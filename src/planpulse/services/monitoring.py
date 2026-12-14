@@ -10,7 +10,8 @@ fungsi di sini menerima ``division_id`` opsional. PM/ADMIN memanggilnya tanpa di
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -217,7 +218,7 @@ def cari_tugas_kritis(
     baris = [r for r in baris if r[2] is not None]
     if not baris:
         return {"terlambat": [], "mendekati": []}
-    acuan = hari_ini or date.today()
+    acuan = hari_ini or datetime.now(ZoneInfo("Asia/Jakarta")).date()
     sisa = np.array([(_ke_date(r[2]) - acuan).days for r in baris])
     idx_terlambat = np.where(sisa < 0)[0]
     idx_mendekati = np.where((sisa >= 0) & (sisa <= batas_hari))[0]

@@ -10,14 +10,13 @@ from pathlib import Path
 from uuid import uuid4
 
 from planpulse.config import ATTACHMENTS_DIR, STATUS_TUGAS
-from planpulse.repositories.user_repo import ambil_status_aktif_user
 from planpulse.repositories.task_repo import (
-    ambil_attachment_theo_task,
     ambil_attachment_theo_id,
+    ambil_attachment_theo_task,
     ambil_checklist_theo_task,
     ambil_semua_tasks,
-    ambil_task_theo_id,
     ambil_task_pic_theo_id,
+    ambil_task_theo_id,
     ambil_tasks_theo_divisi,
     ambil_tasks_theo_event,
     ambil_tasks_theo_pic,
@@ -33,6 +32,7 @@ from planpulse.repositories.task_repo import (
 from planpulse.repositories.task_repo import (
     ubah_checklist as repo_ubah_checklist,
 )
+from planpulse.repositories.user_repo import ambil_status_aktif_user
 from planpulse.services.audit import catat_perubahan
 from planpulse.services.auth import ambil_hak_akses, periksa_hak_akses
 from planpulse.utils.file_handler import salin_lampiran
@@ -61,13 +61,16 @@ def _pastikan_hak_kelola_tugas(
         "[GAGAL] Tidak berwenang mengelola tugas.",
     )
     if actor_role == "KOORDINATOR":
-        target_div = division_id
-        if target_div is None and task_id is not None:
+        if task_id is not None:
             tugas_row = ambil_task_theo_id(koneksi, task_id)
             if isinstance(tugas_row, tuple) and len(tugas_row) > 4:
-                target_div = str(tugas_row[4])
-        if target_div is not None and (
-            not actor_division_id or str(target_div) != str(actor_division_id)
+                div_tugas = str(tugas_row[4])
+                if not actor_division_id or div_tugas != str(actor_division_id):
+                    raise PermissionError(
+                        "[GAGAL] Koordinator hanya dapat mengelola tugas di divisinya sendiri."
+                    )
+        if division_id is not None and (
+            not actor_division_id or str(division_id) != str(actor_division_id)
         ):
             raise PermissionError(
                 "[GAGAL] Koordinator hanya dapat mengelola tugas di divisinya sendiri."
@@ -99,14 +102,16 @@ def buat_tugas(
     )
 
     for nilai, field in (
+        (task_id, "task_id"),
         (nama, "nama tugas"),
-        (deskripsi, "deskripsi"),
         (event_id, "event_id"),
         (division_id, "division_id"),
     ):
         valid, pesan = validasi_bukan_kosong(nilai, field)
         if not valid:
             raise ValueError(pesan)
+
+    deskripsi = deskripsi or ""
 
     valid, pesan = validasi_prioritas(prioritas)
     if not valid:

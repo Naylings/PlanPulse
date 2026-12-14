@@ -19,12 +19,18 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from planpulse.repositories.koneksi import KoneksiMariaDB, load_config  # noqa: E402
-from planpulse.repositories.task_repo import ambil_task_theo_id  # noqa: E402
-from planpulse.services import audit, event_divisi, laporan, monitoring, notifikasi  # noqa: E402
-from planpulse.services.auth import login  # noqa: E402
-from planpulse.services.status_kendala import ubah_status_tugas  # noqa: E402
-from planpulse.services.tugas import detail_tugas  # noqa: E402
+from planpulse.repositories.koneksi import KoneksiMariaDB, load_config
+from planpulse.repositories.task_repo import ambil_task_theo_id
+from planpulse.services import (
+    audit,
+    event_divisi,
+    laporan,
+    monitoring,
+    notifikasi,
+)
+from planpulse.services.auth import login
+from planpulse.services.status_kendala import ubah_status_tugas
+from planpulse.services.tugas import detail_tugas
 
 SEED_USERS = {
     "pm@planpulse.test": ("PM", 1),
