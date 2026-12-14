@@ -435,9 +435,14 @@ def jalankan_menu_pm(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None:
             break
         aksi = opsi_aktif[pilih - 1][2]
         if aksi == "dashboard":
-            monitoring.tampilkan_dashboard(koneksi)
+            try:
+                monitoring.tampilkan_dashboard(
+                    koneksi, actor_role=str(user.get("role", ""))
+                )
+            except PermissionError as e:
+                cetak_gagal(str(e))
         elif aksi == "filter_cari":
-            alur_filter_cari_tugas(koneksi)
+            alur_filter_cari_tugas(koneksi, user=user)
         elif aksi == "kritis":
             cetak_judul("TUGAS KRITIS / TERLAMBAT")
             kritis = status_kendala.cek_tugas_kritis(koneksi)
@@ -453,4 +458,4 @@ def jalankan_menu_pm(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None:
         elif aksi == "audit":
             _alur_riwayat_perubahan(koneksi, user)
         elif aksi == "notifikasi":
-            alur_notifikasi(koneksi, user)
+            alur_notifikasi(koneksi, user)

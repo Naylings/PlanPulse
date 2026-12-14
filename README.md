@@ -439,17 +439,17 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
 
 - [x] **PP-050 — Array NumPy untuk monitoring**: array status, sisa hari, ID divisi.
   - Acceptance: hasil cocok dengan hitungan manual pada data seed.
-- [ ] **PP-051 — Dashboard (4.1)**: progres keseluruhan, per divisi, rekap status.
+- [x] **PP-051 — Dashboard (4.1)**: progres keseluruhan, per divisi, rekap status.
   - Acceptance: benar untuk data kosong (tidak ada pembagian nol) dan berisi; Koordinator hanya melihat divisinya.
-- [ ] **PP-052 — Searching (4.2)**: linear search kata kunci; binary search ID.
+- [x] **PP-052 — Searching (4.2)**: linear search kata kunci; binary search ID.
   - Acceptance: ditemukan/tidak ditemukan ditangani; binary search memakai data terurut.
-- [ ] **PP-053 — Sorting**: insertion sort manual (deadline, prioritas) dan pembanding `np.argsort`.
+- [x] **PP-053 — Sorting**: insertion sort manual (deadline, prioritas) dan pembanding `np.argsort`.
   - Acceptance: urutan benar; data sumber tidak berubah tanpa simpan.
-- [ ] **PP-054 — Filter (4.2)**: divisi, PIC, status, deadline.
+- [x] **PP-054 — Filter (4.2)**: divisi, PIC, status, deadline.
   - Acceptance: kombinasi filter + kata kunci menghasilkan irisan yang benar.
 - [x] **PP-055 — Periksa deadline & tugas kritis (4.3)**: daftar belum selesai, terlambat, mendekati deadline; buat notifikasi.
   - Acceptance: tugas `Selesai` tidak pernah ditandai terlambat; notifikasi tidak dobel pada hari yang sama.
-- [ ] **PP-056 — Tampilkan notifikasi (4.4)**: tampil saat login dan di menu; tandai dibaca.
+- [x] **PP-056 — Tampilkan notifikasi (4.4)**: tampil saat login dan di menu; tandai dibaca.
   - Acceptance: PIC melihat notifikasi deadline, Koordinator/PM melihat kendala dan eskalasi.
 
 ### EPIC 6 — Proses 5.0 Pelaporan dan Akses Bukti (FR-10, FR-11)

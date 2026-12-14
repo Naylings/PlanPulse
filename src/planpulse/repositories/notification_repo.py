@@ -15,12 +15,13 @@ def ambil_semua_notifications(
     if user_id is not None:
         query = (
             "SELECT notification_id, user_id, task_id, tipe, pesan, dibaca, dibuat "
-            "FROM notifications WHERE user_id = ? ORDER BY dibuat DESC"
+            "FROM notifications WHERE user_id = ? "
+            "ORDER BY dibuat DESC, notification_id DESC"
         )
         return koneksi.select(query, (user_id,))
     query = (
         "SELECT notification_id, user_id, task_id, tipe, pesan, dibaca, dibuat "
-        "FROM notifications ORDER BY dibuat DESC"
+        "FROM notifications ORDER BY dibuat DESC, notification_id DESC"
     )
     return koneksi.select(query)
 
@@ -31,7 +32,8 @@ def ambil_notifications_belum_dibaca(
     """Ambil notifikasi milik pengguna yang belum dibaca."""
     query = (
         "SELECT notification_id, user_id, task_id, tipe, pesan, dibaca, dibuat "
-        "FROM notifications WHERE user_id = ? AND dibaca = 0 ORDER BY dibuat DESC"
+        "FROM notifications WHERE user_id = ? AND dibaca = 0 "
+        "ORDER BY dibuat DESC, notification_id DESC"
     )
     return koneksi.select(query, (user_id,))
 
@@ -75,10 +77,24 @@ def tambah_notification(
     return koneksi.insert(query, (user_id, task_id, tipe, pesan))
 
 
-def tandai_dibaca(koneksi: KoneksiMariaDB, notification_id: int) -> int:
+def tandai_dibaca(
+    koneksi: KoneksiMariaDB, notification_id: int, user_id: int | None = None
+) -> int:
     """Tandai notifikasi sebagai sudah dibaca."""
+    if user_id is not None:
+        query = (
+            "UPDATE notifications SET dibaca = 1 "
+            "WHERE notification_id = ? AND user_id = ?"
+        )
+        return koneksi.update(query, (notification_id, user_id))
     query = "UPDATE notifications SET dibaca = 1 WHERE notification_id = ?"
     return koneksi.update(query, (notification_id,))
+
+
+def tandai_semua_dibaca(koneksi: KoneksiMariaDB, user_id: int) -> int:
+    """Tandai semua notifikasi belum dibaca milik pengguna sebagai sudah dibaca."""
+    query = "UPDATE notifications SET dibaca = 1 WHERE user_id = ? AND dibaca = 0"
+    return koneksi.update(query, (user_id,))
 
 
 def hapus_notification(koneksi: KoneksiMariaDB, notification_id: int) -> int:

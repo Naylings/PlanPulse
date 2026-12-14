@@ -33,7 +33,9 @@ def linear_search_keyword(data: list[Any], keyword: str) -> int | None:
     Returns:
         Indeks ditemukan atau None jika tidak ditemukan.
     """
-    keyword_lower = keyword.lower()
+    if not isinstance(keyword, str) or keyword.strip() == "":
+        return None
+    keyword_lower = keyword.strip().lower()
     for i, item in enumerate(data):
         if isinstance(item, str) and keyword_lower in item.lower():
             return i

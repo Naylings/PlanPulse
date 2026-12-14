@@ -297,7 +297,15 @@ def jalankan_menu_koordinator(koneksi: KoneksiMariaDB, user: dict[str, object]) 
             break
         aksi = opsi_aktif[pilih - 1][2]
         if aksi == "dashboard":
-            monitoring.tampilkan_dashboard(koneksi, division_id=div_str)
+            try:
+                monitoring.tampilkan_dashboard(
+                    koneksi,
+                    division_id=div_str,
+                    actor_role=str(user.get("role", "")),
+                    actor_division_id=div_str,
+                )
+            except PermissionError as e:
+                cetak_gagal(str(e))
         elif aksi == "buat_tugas":
             _alur_buat_tugas_divisi(koneksi, user)
         elif aksi == "tugas_divisi":
@@ -307,6 +315,6 @@ def jalankan_menu_koordinator(koneksi: KoneksiMariaDB, user: dict[str, object]) 
         elif aksi == "kendala":
             _alur_tindak_lanjut_kendala(koneksi, user)
         elif aksi == "filter_cari":
-            alur_filter_cari_tugas(koneksi, division_id=div_str)
+            alur_filter_cari_tugas(koneksi, division_id=div_str, user=user)
         elif aksi == "notifikasi":
             alur_notifikasi(koneksi, user)
