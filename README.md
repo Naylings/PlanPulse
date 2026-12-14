@@ -428,11 +428,11 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
 
 - [x] **PP-040 — Perbarui status (3.1)**: empat status baku; PIC hanya tugasnya, Koordinator divisinya.
   - Acceptance: setiap perubahan menulis `change_history` (pengguna + timestamp) dan baris log.
-- [ ] **PP-041 — Catat kendala (3.2)**: deskripsi, urgensi, pelapor; buat notifikasi bagi koordinator divisi terkait.
+- [x] **PP-041 — Catat kendala (3.2)**: deskripsi, urgensi, pelapor; buat notifikasi bagi koordinator divisi terkait.
   - Acceptance: kendala tersimpan dan notifikasi muncul pada login koordinator.
-- [ ] **PP-042 — Tindak lanjut & eskalasi (3.3)**: Koordinator mengisi tindak lanjut; eskalasi ke PM dengan status tercatat; PM memberi keputusan.
+- [x] **PP-042 — Tindak lanjut & eskalasi (3.3)**: Koordinator mengisi tindak lanjut; eskalasi ke PM dengan status tercatat; PM memberi keputusan.
   - Acceptance: status eskalasi dapat ditelusuri; notifikasi eskalasi sampai ke PM.
-- [ ] **PP-043 — Audit trail (FR-03)**: `audit.catat_perubahan()` dipanggil dari semua perubahan tugas; menu *Riwayat Perubahan* (PM, ADMIN baca).
+- [x] **PP-043 — Audit trail (FR-03)**: `audit.catat_perubahan()` dipanggil dari semua perubahan tugas; menu *Riwayat Perubahan* (PM, ADMIN baca).
   - Acceptance: riwayat menampilkan siapa, apa, kapan; tidak dapat diubah/dihapus dari CLI.
 
 ### EPIC 5 — Proses 4.0 Monitoring Dashboard dan Deadline (FR-01, FR-02, FR-08, NFR-PE-02)
@@ -456,11 +456,11 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
 
 - [x] **PP-060 — Susun laporan (5.1)**: pandas `read_sql_query` + `JOIN`; filter event/divisi/periode; rekap progres, kendala, tugas selesai.
   - Acceptance: isi laporan sama dengan data database.
-- [ ] **PP-061 — Ekspor CSV (5.2)**: `to_csv` ke `data/exports/`; catat ke tabel `reports`.
+- [x] **PP-061 — Ekspor CSV (5.2)**: `to_csv` ke `data/exports/`; catat ke tabel `reports`.
   - Acceptance: header benar, file tidak menimpa laporan lama (nama berstempel waktu).
-- [ ] **PP-062 — Ekspor PDF (5.2)**: `fpdf2` untuk tabel ringkasan.
+- [x] **PP-062 — Ekspor PDF (5.2)**: `fpdf2` untuk tabel ringkasan.
   - Acceptance: PDF terbuka dan memuat data yang sama dengan CSV.
-- [ ] **PP-063 — Bukti & riwayat penyelesaian (5.3)**: ADMIN melihat status, riwayat, dan lampiran **hanya baca**.
+- [x] **PP-063 — Bukti & riwayat penyelesaian (5.3)**: ADMIN melihat status, riwayat, dan lampiran **hanya baca**.
   - Acceptance: tidak ada menu ubah/hapus untuk ADMIN.
 
 ### EPIC 7 — NFR, integrasi, dan dokumentasi

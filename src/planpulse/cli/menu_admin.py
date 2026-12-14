@@ -13,24 +13,37 @@ from planpulse.cli.tampilan import (
     saring_opsi_menu,
 )
 from planpulse.repositories.koneksi import KoneksiMariaDB
-from planpulse.services import laporan, monitoring
+from planpulse.services import laporan, monitoring, tugas
 
 
 def _alur_bukti_dan_riwayat(koneksi: KoneksiMariaDB, user: dict) -> None:
-    """Tampilkan bukti lampiran dan riwayat penyelesaian secara read-only (FR-11)."""
+    """Tampilkan status tugas, bukti lampiran, dan riwayat penyelesaian secara read-only (FR-11)."""
     actor_role = str(user.get("role", ""))
     while True:
         cetak_menu(
             [
                 "Lihat Bukti Penyelesaian (Lampiran)",
                 "Lihat Riwayat Perubahan Tugas",
+                "Lihat Status Tugas (Hanya Baca)",
             ],
             "BUKTI & RIWAYAT PENYELESAIAN",
             label_keluar="Kembali",
         )
-        pilih = minta_pilihan(2)
+        pilih = minta_pilihan(3)
         if pilih == 0:
             return
+
+        if pilih == 3:
+            cetak_judul("STATUS TUGAS (HANYA BACA)")
+            rows = tugas.daftar_semua_tugas(koneksi)
+            tampilan_rows = [
+                (r[0], r[1], r[3], r[10] or r[4], r[6], r[8]) for r in rows
+            ]
+            cetak_tabel(
+                ["Task ID", "Nama Tugas", "Event", "Divisi", "Deadline", "Status"],
+                tampilan_rows,
+            )
+            continue
 
         task_id = minta_teks("Filter Task ID (kosongkan untuk semua): ", wajib=False) or None
         try:

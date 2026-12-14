@@ -31,6 +31,7 @@ from planpulse.repositories.task_repo import (
 from planpulse.repositories.task_repo import (
     ubah_checklist as repo_ubah_checklist,
 )
+from planpulse.services.audit import catat_perubahan
 from planpulse.services.auth import ambil_hak_akses, periksa_hak_akses
 from planpulse.utils.file_handler import salin_lampiran
 from planpulse.utils.validators import (
@@ -84,6 +85,7 @@ def buat_tugas(
     status: str = STATUS_TUGAS[0],
     actor_role: str | None = None,
     actor_division_id: str | None = None,
+    actor_id: int | None = None,
 ) -> int:
     """Buat tugas SOP baru dengan validasi PIC aktif."""
 
@@ -126,7 +128,7 @@ def buat_tugas(
     if pic[0] != "PIC" or not bool(pic[1]):
         raise ValueError("PIC harus pengguna aktif dengan role PIC.")
 
-    return tambah_task(
+    rows = tambah_task(
         koneksi,
         task_id,
         nama,
@@ -138,6 +140,14 @@ def buat_tugas(
         prioritas,
         status,
     )
+
+    if rows > 0 and actor_id is not None:
+        catat_perubahan(
+            koneksi, task_id, actor_id,
+            f"Membuat tugas {task_id}: {nama}"
+        )
+
+    return rows
 
 
 def ubah_tugas(
@@ -153,6 +163,7 @@ def ubah_tugas(
     division_id: str | None = None,
     pic_id: int | None = None,
     deadline=None,
+    actor_id: int | None = None,
 ) -> int:
     """Update data tugas SOP."""
 
@@ -206,7 +217,7 @@ def ubah_tugas(
         if not pic or pic[0] != "PIC" or not bool(pic[1]):
             raise ValueError("PIC harus pengguna aktif dengan role PIC.")
 
-    return ubah_task(
+    rows = ubah_task(
         koneksi,
         task_id,
         nama,
@@ -219,12 +230,22 @@ def ubah_tugas(
         deadline,
     )
 
+    if rows > 0 and actor_id is not None:
+        catat_perubahan(
+            koneksi, task_id, actor_id,
+            f"Mengubah data tugas {task_id}"
+        )
+
+    return rows
+
+
 
 def hapus_tugas(
     koneksi,
     task_id: str,
     actor_role: str | None = None,
     actor_division_id: str | None = None,
+    actor_id: int | None = None,
 ) -> int:
     """Hapus tugas berdasarkan ID."""
     _pastikan_hak_kelola_tugas(
@@ -233,7 +254,11 @@ def hapus_tugas(
         actor_division_id=actor_division_id,
         task_id=task_id,
     )
-    return hapus_task(koneksi, task_id)
+    rows = hapus_task(koneksi, task_id)
+    if rows > 0 and actor_id is not None:
+        # Gunakan task_id=None karena baris tugas sudah dihapus (menjaga log audit tetap utuh)
+        catat_perubahan(koneksi, None, actor_id, f"Menghapus tugas {task_id}")
+    return rows
 
 
 def detail_tugas(koneksi, task_id: str) -> tuple | None:
@@ -299,6 +324,7 @@ def tambah_checklist(
     selesai: bool = False,
     actor_role: str | None = None,
     actor_division_id: str | None = None,
+    actor_id: int | None = None,
 ) -> int:
     """Tambah item checklist ke tugas.
 
@@ -310,7 +336,10 @@ def tambah_checklist(
         actor_division_id=actor_division_id,
         task_id=task_id,
     )
-    return repo_tambah_checklist(koneksi, task_id, item, selesai)
+    rows = repo_tambah_checklist(koneksi, task_id, item, selesai)
+    if rows > 0 and actor_id is not None:
+        catat_perubahan(koneksi, task_id, actor_id, f"Menambah checklist: {item}")
+    return rows
 
 
 def ubah_checklist(
@@ -319,14 +348,23 @@ def ubah_checklist(
     checklist_id: int,
     selesai: bool,
     actor_role: str | None = None,
+    actor_id: int | None = None,
 ) -> int:
     """Update status checklist item (hanya role dengan update_status atau kelola_tugas)."""
     if actor_role is not None:
         perms = ambil_hak_akses(actor_role, koneksi)
         if not (perms.get("update_status", False) or perms.get("kelola_tugas", False)):
             raise PermissionError("[GAGAL] Tidak berwenang mengubah checklist tugas.")
-    _ = task_id
-    return repo_ubah_checklist(koneksi, checklist_id, selesai)
+    rows = repo_ubah_checklist(koneksi, checklist_id, selesai)
+    if rows > 0 and actor_id is not None:
+        status_teks = "selesai" if selesai else "belum selesai"
+        catat_perubahan(
+            koneksi,
+            task_id,
+            actor_id,
+            f"Mengubah checklist #{checklist_id} menjadi {status_teks}",
+        )
+    return rows
 
 
 def daftar_lampiran(koneksi, task_id: str) -> list[tuple]:
@@ -361,17 +399,30 @@ def tambah_lampiran(
     if not salin_lampiran(str(sumber), str(tujuan)):
         raise OSError(f"Gagal menyalin file lampiran ke: {tujuan}")
 
-    return tambah_attachment(
+    rows = tambah_attachment(
         koneksi, task_id, nama_aman, str(tujuan), diunggah_oleh
     )
+    if rows > 0:
+        catat_perubahan(
+            koneksi, task_id, diunggah_oleh, f"Menambah lampiran: {nama_aman}"
+        )
+    return rows
 
 
 def hapus_lampiran(
-    koneksi, attachment_id: int, actor_role: str | None = None
+    koneksi,
+    attachment_id: int,
+    actor_role: str | None = None,
+    actor_id: int | None = None,
 ) -> int:
     """Hapus lampiran tugas."""
     _pastikan_hak_kelola_tugas(koneksi, actor_role)
-    return hapus_attachment(koneksi, attachment_id)
+    rows = hapus_attachment(koneksi, attachment_id)
+    if rows > 0 and actor_id is not None:
+        catat_perubahan(
+            koneksi, None, actor_id, f"Menghapus lampiran #{attachment_id}"
+        )
+    return rows
 
 
 def cek_permission_tugas(koneksi, role: str, user_id: int | None = None) -> bool:

@@ -9,12 +9,25 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from planpulse.repositories.issue_repo import tambah_issue, ubah_issue
+from planpulse.config import STATUS_ESKALASI
+from planpulse.repositories.division_repo import ambil_coordinator_divisi
+from planpulse.repositories.issue_repo import (
+    ambil_issue_theo_id,
+    ambil_semua_issues,
+    tambah_issue,
+    ubah_issue,
+)
 from planpulse.repositories.notification_repo import tambah_notification
 from planpulse.repositories.task_repo import ambil_task_theo_id, ubah_task
+from planpulse.repositories.user_repo import ambil_pm_aktif
 from planpulse.services.audit import catat_perubahan
 from planpulse.services.auth import ambil_hak_akses, periksa_hak_akses
-from planpulse.utils.validators import validasi_status_tugas, validasi_urgensi
+from planpulse.utils.validators import (
+    validasi_bukan_kosong,
+    validasi_nilai_dalam_tuple,
+    validasi_status_tugas,
+    validasi_urgensi,
+)
 
 
 def _boleh_ubah_status(
@@ -86,6 +99,11 @@ def ubah_status_tugas(
     return rows
 
 
+def daftar_kendala(koneksi, division_id: str | None = None) -> list[tuple]:
+    """Ambil daftar kendala, opsional dibatasi satu divisi untuk Koordinator."""
+    return ambil_semua_issues(koneksi, division_id=division_id)
+
+
 def catat_kendala(
     koneksi,
     task_id: str,
@@ -95,7 +113,7 @@ def catat_kendala(
     issue_id: str | None = None,
     actor_role: str | None = None,
 ) -> int:
-    """Catat kendala/tugas kritis baru."""
+    """Catat kendala baru (FR-09), beri notifikasi ke koordinator divisi, dan catat riwayat."""
     if actor_role is not None:
         periksa_hak_akses(
             koneksi,
@@ -104,14 +122,22 @@ def catat_kendala(
             "[GAGAL] Tidak berwenang melaporkan kendala.",
         )
 
+    valid, pesan = validasi_bukan_kosong(deskripsi, "deskripsi kendala")
+    if not valid:
+        raise ValueError(pesan)
+
     valid, pesan = validasi_urgensi(urgensi)
     if not valid:
         raise ValueError(pesan)
 
+    tugas = ambil_task_theo_id(koneksi, task_id)
+    if tugas is None:
+        raise ValueError(f"Tugas {task_id} tidak ditemukan.")
+
     if not issue_id:
         issue_id = f"I{uuid4().hex[:9].upper()}"
 
-    return tambah_issue(
+    rows = tambah_issue(
         koneksi,
         issue_id=issue_id,
         task_id=task_id,
@@ -119,6 +145,26 @@ def catat_kendala(
         deskripsi=deskripsi,
         urgensi=urgensi,
     )
+    if rows > 0:
+        coordinator_id: int | None = None
+        if isinstance(tugas, tuple) and len(tugas) > 4:
+            if len(tugas) > 11 and tugas[11] is not None:
+                coordinator_id = int(tugas[11])
+            else:
+                coordinator_id = ambil_coordinator_divisi(koneksi, str(tugas[4]))
+
+        if coordinator_id is not None:
+            tambah_notification(
+                koneksi,
+                user_id=coordinator_id,
+                task_id=task_id,
+                tipe="Kendala",
+                pesan=f"Kendala baru [{urgensi}] pada {task_id}: {deskripsi}",
+            )
+        catat_perubahan(
+            koneksi, task_id, pelapor_id, f"Melaporkan kendala {issue_id} ({urgensi})"
+        )
+    return rows
 
 
 def tindak_lanjut(
@@ -126,9 +172,10 @@ def tindak_lanjut(
     issue_id: str,
     koordinator_id: int,
     keputusan: str,
+    status_eskalasi: str = STATUS_ESKALASI[1],
     actor_role: str | None = None,
 ) -> int:
-    """Catat tindak lanjut eskalasi ke PM."""
+    """Catat tindak lanjut, eskalasi, atau keputusan PM pada kendala (FR-09)."""
     if actor_role is not None:
         periksa_hak_akses(
             koneksi,
@@ -137,31 +184,72 @@ def tindak_lanjut(
             "[GAGAL] Tidak berwenang menindaklanjuti atau mengeskalasi kendala.",
         )
 
+    valid, pesan = validasi_bukan_kosong(keputusan, "keputusan/tindak lanjut")
+    if not valid:
+        raise ValueError(pesan)
+    valid, pesan = validasi_nilai_dalam_tuple(
+        status_eskalasi, STATUS_ESKALASI, "status eskalasi"
+    )
+    if not valid:
+        raise ValueError(pesan)
+
+    issue = ambil_issue_theo_id(koneksi, issue_id)
+    if issue is None:
+        return 0
+
     rows = ubah_issue(
         koneksi,
         issue_id,
-        status_eskalasi="Ditindaklanjuti",
+        status_eskalasi=status_eskalasi,
         tindak_lanjut=keputusan,
     )
 
     if rows > 0:
-        pm_rows = koneksi.select(
-            "SELECT user_id FROM users WHERE role = 'PM' AND aktif = 1 LIMIT 1"
+        task_id = issue[1] if isinstance(issue, tuple) and len(issue) > 1 else None
+        pelapor_id = (
+            int(issue[2])
+            if isinstance(issue, tuple) and len(issue) > 2 and issue[2] is not None
+            else None
         )
-        target_user_id = pm_rows[0][0] if pm_rows else koordinator_id
-        issue_rows = koneksi.select(
-            "SELECT task_id FROM issues WHERE issue_id = ? LIMIT 1", (issue_id,)
-        )
-        task_id = issue_rows[0][0] if issue_rows else None
+        pm_id = ambil_pm_aktif(koneksi)
+        if status_eskalasi == STATUS_ESKALASI[3] and pelapor_id is not None:
+            target_user_id = pelapor_id
+        else:
+            target_user_id = pm_id if pm_id is not None else koordinator_id
+
         tambah_notification(
             koneksi,
             user_id=target_user_id,
             task_id=task_id,
             tipe="Eskalasi",
-            pesan=f"Issue {issue_id} ditindaklanjuti: {keputusan}",
+            pesan=f"Issue {issue_id} [{status_eskalasi}]: {keputusan}",
+        )
+        catat_perubahan(
+            koneksi,
+            task_id,
+            koordinator_id,
+            f"Kendala {issue_id} -> {status_eskalasi}: {keputusan}",
         )
 
     return rows
+
+
+def eskalasi(
+    koneksi,
+    issue_id: str,
+    koordinator_id: int,
+    alasan: str,
+    actor_role: str | None = None,
+) -> int:
+    """Eskalasikan kendala dari Koordinator ke PM dengan status Dieskalasi (FR-09)."""
+    return tindak_lanjut(
+        koneksi,
+        issue_id=issue_id,
+        koordinator_id=koordinator_id,
+        keputusan=alasan,
+        status_eskalasi=STATUS_ESKALASI[2],
+        actor_role=actor_role,
+    )
 
 
 def cek_tugas_kritis(koneksi, user_id: int | None = None) -> list[tuple]:
