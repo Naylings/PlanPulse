@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 
+from planpulse.config import STATUS_TUGAS
+
 _EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -154,12 +156,7 @@ def validasi_urgensi(
 
 def validasi_status_tugas(
     status: str | None = None,
-    tuple_baku: tuple[str, ...] = (
-        "Belum Dimulai",
-        "Sedang Dikerjakan",
-        "Selesai",
-        "Tertunda",
-    ),
+    tuple_baku: tuple[str, ...] = STATUS_TUGAS,
 ) -> tuple[bool, str | None]:
     """Validasi nilai status tugas.
 
