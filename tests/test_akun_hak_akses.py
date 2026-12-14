@@ -344,5 +344,69 @@ class TestPenegakanHakAksesServicesPP024(unittest.TestCase):
             )
 
 
+class TestKelolaEventDivisiPP030(unittest.TestCase):
+    """Menguji validasi kelola event dan divisi (PP-030)."""
+
+    def test_ubah_event_menolak_nama_kosong(self) -> None:
+        koneksi = MagicMock()
+
+        with patch(
+            "planpulse.services.event_divisi.repo_ubah_event"
+        ) as mock_ubah:
+            with self.assertRaises(ValueError):
+                event_divisi.ubah_event(
+                    koneksi,
+                    "EV01",
+                    nama_event="   ",
+                )
+
+        mock_ubah.assert_not_called()
+
+    def test_ubah_divisi_menolak_nama_kosong(self) -> None:
+        koneksi = MagicMock()
+
+        with patch(
+            "planpulse.services.event_divisi.repo_ubah_divisi"
+        ) as mock_ubah:
+            with self.assertRaises(ValueError):
+                event_divisi.ubah_divisi(
+                    koneksi,
+                    "D01",
+                    nama_divisi="   ",
+                )
+
+        mock_ubah.assert_not_called()
+
+    def test_tambah_divisi_menolak_koordinator_tidak_aktif(self) -> None:
+        koneksi = MagicMock()
+
+        with patch(
+            "planpulse.services.event_divisi.ambil_status_aktif_user",
+            return_value=("KOORDINATOR", False),
+        ):
+            with self.assertRaises(ValueError):
+                event_divisi.tambah_divisi(
+                    koneksi,
+                    "D01",
+                    "Acara",
+                    coordinator_id=2,
+                )
+
+    def test_tambah_divisi_menolak_user_bukan_koordinator(self) -> None:
+        koneksi = MagicMock()
+
+        with patch(
+            "planpulse.services.event_divisi.ambil_status_aktif_user",
+            return_value=("PIC", True),
+        ):
+            with self.assertRaises(ValueError):
+                event_divisi.tambah_divisi(
+                    koneksi,
+                    "D01",
+                    "Acara",
+                    coordinator_id=3,
+                )
+
+
 if __name__ == "__main__":
     unittest.main()

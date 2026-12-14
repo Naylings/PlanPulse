@@ -83,7 +83,7 @@ def tambah_event(
     """Tambah event baru ke database dan catat ke audit trail."""
     if actor_role is not None and not cek_permission_event(koneksi, actor_role):
         raise PermissionError("[GAGAL] Tidak berwenang mengelola event.")
-
+        
     valid, pesan = validasi_bukan_kosong(event_id, "event_id")
     if not valid:
         raise ValueError(pesan)
@@ -115,7 +115,10 @@ def ubah_event(
     """Update data event yang sudah ada dan catat ke audit trail."""
     if actor_role is not None and not cek_permission_event(koneksi, actor_role):
         raise PermissionError("[GAGAL] Tidak berwenang mengubah event.")
-
+    if nama_event is not None:
+        valid, pesan = validasi_bukan_kosong(nama_event, "nama_event")
+        if not valid:
+            raise ValueError(pesan)
     if tanggal is not None:
         valid, pesan = validasi_tanggal_YYYY_MM_DD(tanggal, "tanggal")
         if not valid:
@@ -201,6 +204,11 @@ def ubah_divisi(
     """Update nama divisi atau menetapkan koordinator divisi."""
     if actor_role is not None and not cek_permission_event(koneksi, actor_role):
         raise PermissionError("[GAGAL] Tidak berwenang mengubah divisi.")
+
+    if nama_divisi is not None:
+        valid, pesan = validasi_bukan_kosong(nama_divisi, "nama_divisi")
+        if not valid:
+            raise ValueError(pesan)
 
     _validasi_koordinator(koneksi, coordinator_id)
     rows = repo_ubah_divisi(koneksi, division_id, nama_divisi, coordinator_id)
