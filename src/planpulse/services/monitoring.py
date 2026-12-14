@@ -12,10 +12,12 @@ from __future__ import annotations
 
 from datetime import date
 
+
 import numpy as np
 import pandas as pd
 
 from planpulse.config import BATAS_HARI, PRIORITAS_TUGAS, STATUS_TUGAS
+
 from planpulse.repositories.task_repo import (
     ambil_status_divisi_tasks,
     ambil_status_tasks,
@@ -55,8 +57,10 @@ def _ringkas(status: np.ndarray) -> dict:
     status_belum, status_berjalan, status_selesai, status_tertunda = STATUS_TUGAS
     dasar = _hitung_status(status)
     total = sum(dasar.values())
+
     # np.mean(status == status_selesai) = proporsi tugas selesai; 0 bila data kosong
     persen = round(float(np.mean(status == status_selesai)) * 100, 1) if total > 0 else 0
+
     return {
         "total": total,
         "selesai": dasar[status_selesai],
