@@ -428,11 +428,11 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
 
 - [x] **PP-040 — Perbarui status (3.1)**: empat status baku; PIC hanya tugasnya, Koordinator divisinya.
   - Acceptance: setiap perubahan menulis `change_history` (pengguna + timestamp) dan baris log.
-- [ ] **PP-041 — Catat kendala (3.2)**: deskripsi, urgensi, pelapor; buat notifikasi bagi koordinator divisi terkait.
+- [x] **PP-041 — Catat kendala (3.2)**: deskripsi, urgensi, pelapor; buat notifikasi bagi koordinator divisi terkait.
   - Acceptance: kendala tersimpan dan notifikasi muncul pada login koordinator.
-- [ ] **PP-042 — Tindak lanjut & eskalasi (3.3)**: Koordinator mengisi tindak lanjut; eskalasi ke PM dengan status tercatat; PM memberi keputusan.
+- [x] **PP-042 — Tindak lanjut & eskalasi (3.3)**: Koordinator mengisi tindak lanjut; eskalasi ke PM dengan status tercatat; PM memberi keputusan.
   - Acceptance: status eskalasi dapat ditelusuri; notifikasi eskalasi sampai ke PM.
-- [ ] **PP-043 — Audit trail (FR-03)**: `audit.catat_perubahan()` dipanggil dari semua perubahan tugas; menu *Riwayat Perubahan* (PM, ADMIN baca).
+- [x] **PP-043 — Audit trail (FR-03)**: `audit.catat_perubahan()` dipanggil dari semua perubahan tugas; menu *Riwayat Perubahan* (PM, ADMIN baca).
   - Acceptance: riwayat menampilkan siapa, apa, kapan; tidak dapat diubah/dihapus dari CLI.
 
 ### EPIC 5 — Proses 4.0 Monitoring Dashboard dan Deadline (FR-01, FR-02, FR-08, NFR-PE-02)

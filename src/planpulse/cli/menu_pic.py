@@ -111,6 +111,7 @@ def _alur_update_checklist(koneksi: KoneksiMariaDB, user: dict[str, object]) -> 
             checklist_id,
             selesai,
             actor_role=str(user.get("role", "")),
+            actor_id=user_id,
         )
         if updated > 0:
             cetak_ok(f"Checklist {checklist_id} berhasil diperbarui.")
