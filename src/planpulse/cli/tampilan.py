@@ -19,6 +19,7 @@ from planpulse.services.notifikasi import (
     notifikasi_belum_dibaca,
     semua_notifikasi,
     tandai_notifikasi_dibaca,
+    tandai_semua_notifikasi_dibaca,
 )
 from planpulse.services.status_kendala import ubah_status_tugas
 from planpulse.services.tugas import daftar_checklist, daftar_lampiran, detail_tugas
@@ -213,7 +214,16 @@ def tampilkan_detail_tugas(koneksi: KoneksiMariaDB, task_id: str) -> bool:
 
 def alur_notifikasi(koneksi: KoneksiMariaDB, user: dict) -> None:
     """Tampilkan notifikasi user dan beri opsi menandai sudah dibaca."""
-    user_id = int(user["user_id"])
+    raw_id = user.get("user_id")
+    if raw_id is None:
+        cetak_gagal("Data pengguna tidak valid (user_id tidak ditemukan).")
+        return
+    try:
+        user_id = int(str(raw_id))
+    except ValueError:
+        cetak_gagal("Format user_id tidak valid.")
+        return
+
     # Buat pengingat deadline otomatis bila ada tugas mendekati batas waktu
     buat_notifikasi_deadline(koneksi, user_id=user_id)
 
@@ -229,34 +239,66 @@ def alur_notifikasi(koneksi: KoneksiMariaDB, user: dict) -> None:
     ]
     cetak_tabel(["ID", "Task", "Tipe", "Pesan", "Dibaca", "Waktu"], rows)
 
-    notif_id = minta_angka(
-        "Masukkan ID notifikasi untuk ditandai dibaca (Enter untuk kembali): ",
-        opsional=True,
+    aksi_notif = minta_teks(
+        "Masukkan ID notifikasi dibaca ('semua' untuk semua, Enter untuk kembali): ",
+        wajib=False,
     )
-    if notif_id is not None:
-        if tandai_notifikasi_dibaca(koneksi, notif_id) > 0:
+    if not aksi_notif:
+        return
+    if aksi_notif.lower() == "semua":
+        jumlah = tandai_semua_notifikasi_dibaca(koneksi, user_id)
+        if jumlah > 0:
+            cetak_ok(f"{jumlah} notifikasi ditandai sudah dibaca.")
+        else:
+            print("Semua notifikasi sudah dibaca.")
+        return
+
+    try:
+        notif_id = int(aksi_notif)
+        if tandai_notifikasi_dibaca(koneksi, notif_id, user_id=user_id) > 0:
             cetak_ok(f"Notifikasi {notif_id} ditandai sudah dibaca.")
         else:
             cetak_gagal("ID notifikasi tidak ditemukan.")
+    except ValueError:
+        cetak_gagal("Masukkan angka ID yang valid atau 'semua'.")
+    except PermissionError as e:
+        cetak_gagal(str(e))
 
 
 def tampilkan_notifikasi_login(koneksi: KoneksiMariaDB, user: dict) -> None:
     """Tampilkan ringkasan notifikasi belum dibaca tepat setelah login."""
-    user_id = int(user["user_id"])
+    raw_id = user.get("user_id")
+    if raw_id is None:
+        return
+    try:
+        user_id = int(str(raw_id))
+    except ValueError:
+        return
+
     buat_notifikasi_deadline(koneksi, user_id=user_id)
     belum = notifikasi_belum_dibaca(koneksi, user_id)
     if belum:
         print(f"\nAnda memiliki {len(belum)} notifikasi belum dibaca:")
         for row in belum[:5]:
             print(f"  - [{row[3]}] {row[4]}")
+        if len(belum) > 5:
+            print(
+                f"  ... dan {len(belum) - 5} notifikasi lainnya (buka menu Notifikasi)."
+            )
 
 
 def alur_filter_cari_tugas(
-    koneksi: KoneksiMariaDB, division_id: str | None = None
+    koneksi: KoneksiMariaDB,
+    division_id: str | None = None,
+    user: dict[str, object] | None = None,
 ) -> None:
     """Alur interaktif filter, pencarian, dan sorting tugas (FR-02)."""
+    actor_role = str(user.get("role", "")) if user else None
+    raw_div = user.get("division_id") if user else None
+    actor_division_id = str(raw_div) if raw_div is not None else division_id
+
     cetak_judul("FILTER / CARI / SORTIR TUGAS")
-    print("1. Filter tugas (event/PIC/status/tanggal)")
+    print("1. Filter tugas (divisi/event/PIC/status/tanggal/kata kunci)")
     print("2. Cari tugas (id/nama/pic/status)")
     print("3. Sortir tugas (deadline/priority/nama/status)")
     print("0. Kembali")
@@ -267,18 +309,33 @@ def alur_filter_cari_tugas(
     try:
         if pilih == 1:
             event_id = minta_teks("Filter Event ID (kosongkan jika semua): ", wajib=False) or None
-            pic_id = minta_angka("Filter PIC User ID (kosongkan jika semua): ", opsional=True)
+            div_filter = division_id
+            if division_id is None:
+                div_filter = (
+                    minta_teks("Filter Division ID (kosongkan jika semua): ", wajib=False)
+                    or None
+                )
+            pic_filter = (
+                minta_teks("Filter PIC (User ID atau nama, opsional): ", wajib=False)
+                or None
+            )
             status = pilih_dari_daftar("Filter status", STATUS_TUGAS, opsional=True)
             mulai = minta_teks("Deadline mulai YYYY-MM-DD (opsional): ", wajib=False) or None
             akhir = minta_teks("Deadline akhir YYYY-MM-DD (opsional): ", wajib=False) or None
+            keyword = (
+                minta_teks("Kata kunci nama tugas (opsional): ", wajib=False) or None
+            )
             hasil = filter_tugas(
                 koneksi,
                 event_id=event_id,
-                pic=pic_id,
+                pic=pic_filter,
                 status=status,
                 mulai_tgl=mulai,
                 akhir_tgl=akhir,
-                division_id=division_id,
+                division_id=div_filter,
+                keyword=keyword,
+                actor_role=actor_role,
+                actor_division_id=actor_division_id,
             )
             cetak_tabel(
                 ["ID", "Nama", "Deadline", "Prioritas", "Status", "PIC", "Divisi"],
@@ -287,19 +344,40 @@ def alur_filter_cari_tugas(
         elif pilih == 2:
             kriteria = minta_teks("Kriteria (id/nama/pic/status): ").lower()
             nilai = minta_teks("Kata kunci / nilai yang dicari: ")
-            hasil = cari_tugas(koneksi, kriteria, nilai, division_id=division_id)
+            hasil = cari_tugas(
+                koneksi,
+                kriteria,
+                nilai,
+                division_id=division_id,
+                actor_role=actor_role,
+                actor_division_id=actor_division_id,
+            )
             cetak_tabel(["ID", "Nama", "Deadline", "Prioritas", "Status"], hasil)
         elif pilih == 3:
             kunci = minta_teks(
                 "Urutkan menurut (deadline/priority/nama/status): "
             ).lower()
+            metode = (
+                minta_teks(
+                    "Metode sortir (manual/numpy, Enter=manual): ", wajib=False
+                ).lower()
+                or "manual"
+            )
             event_id = minta_teks("Event ID (opsional): ", wajib=False) or None
-            df = sortir_tugas(koneksi, event_id=event_id, theo=kunci, division_id=division_id)
+            df = sortir_tugas(
+                koneksi,
+                event_id=event_id,
+                theo=kunci,
+                division_id=division_id,
+                metode=metode,
+                actor_role=actor_role,
+                actor_division_id=actor_division_id,
+            )
             if df.empty:
                 print("(Tidak ada data)")
             else:
                 print(df.to_string(index=False))
-    except ValueError as e:
+    except (ValueError, PermissionError) as e:
         cetak_gagal(str(e))
 
 

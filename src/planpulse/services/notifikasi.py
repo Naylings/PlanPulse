@@ -9,11 +9,13 @@ from __future__ import annotations
 from planpulse.config import BATAS_HARI
 from planpulse.repositories.koneksi import KoneksiMariaDB
 from planpulse.repositories.notification_repo import (
+    ambil_notification_theo_id,
     ambil_notifications_belum_dibaca,
     ambil_semua_notifications,
     cek_notifikasi_hari_ini,
     tambah_notification,
     tandai_dibaca,
+    tandai_semua_dibaca,
 )
 from planpulse.repositories.task_repo import ambil_tasks_kritis
 
@@ -90,7 +92,20 @@ def semua_notifikasi(
 
 
 def tandai_notifikasi_dibaca(
-    koneksi: KoneksiMariaDB, notification_id: int
+    koneksi: KoneksiMariaDB,
+    notification_id: int,
+    user_id: int | None = None,
 ) -> int:
-    """Tandai satu notifikasi sebagai sudah dibaca."""
-    return tandai_dibaca(koneksi, notification_id)
+    """Tandai satu notifikasi sebagai sudah dibaca (validasi kepemilikan jika user_id diisi)."""
+    if user_id is not None:
+        ada = ambil_notification_theo_id(koneksi, notification_id)
+        if ada and int(ada[0][1]) != int(user_id):
+            raise PermissionError(
+                "[GAGAL] Tidak berwenang menandai notifikasi milik pengguna lain."
+            )
+    return tandai_dibaca(koneksi, notification_id, user_id=user_id)
+
+
+def tandai_semua_notifikasi_dibaca(koneksi: KoneksiMariaDB, user_id: int) -> int:
+    """Tandai seluruh notifikasi belum dibaca milik pengguna sebagai sudah dibaca."""
+    return tandai_semua_dibaca(koneksi, user_id)

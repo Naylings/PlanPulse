@@ -171,8 +171,13 @@ def filter_tasks_repo(
         query += " AND t.division_id = ?"
         params.append(division_id)
     if pic_id is not None:
-        query += " AND t.pic_id = ?"
-        params.append(pic_id)
+        pic_str = str(pic_id).strip()
+        if isinstance(pic_id, int) or pic_str.isdigit():
+            query += " AND t.pic_id = ?"
+            params.append(int(pic_str))
+        elif pic_str:
+            query += " AND LOWER(u.nama) LIKE LOWER(?)"
+            params.append(f"%{pic_str}%")
     if status is not None:
         query += " AND t.status = ?"
         params.append(status)
@@ -191,28 +196,40 @@ def cari_tasks_theo_kriteria(
     kriteria: str,
     nilai: str,
     division_id: str | None = None,
+    event_id: str | None = None,
 ) -> list[tuple]:
     """Cari tugas menurut id, nama, pic, atau status."""
-    base = "SELECT task_id, nama, deadline, prioritas, status FROM tasks WHERE "
+    base = (
+        "SELECT t.task_id, t.nama, t.deadline, t.prioritas, t.status "
+        "FROM tasks t LEFT JOIN users u ON t.pic_id = u.user_id WHERE "
+    )
     params: list[object] = []
 
     if kriteria == "id":
-        base += "task_id = ?"
+        base += "t.task_id = ?"
         params.append(nilai)
     elif kriteria == "nama":
-        base += "nama LIKE ?"
+        base += "LOWER(t.nama) LIKE LOWER(?)"
         params.append(f"%{nilai}%")
     elif kriteria == "pic":
-        base += "pic_id = ?"
-        params.append(nilai)
+        nilai_str = str(nilai).strip()
+        if nilai_str.isdigit():
+            base += "t.pic_id = ?"
+            params.append(int(nilai_str))
+        else:
+            base += "LOWER(u.nama) LIKE LOWER(?)"
+            params.append(f"%{nilai_str}%")
     elif kriteria == "status":
-        base += "status = ?"
+        base += "t.status = ?"
         params.append(nilai)
     else:
         return []
 
+    if event_id is not None:
+        base += " AND t.event_id = ?"
+        params.append(event_id)
     if division_id is not None:
-        base += " AND division_id = ?"
+        base += " AND t.division_id = ?"
         params.append(division_id)
 
     return koneksi.select(base, tuple(params))
@@ -257,6 +274,8 @@ def ambil_tasks_kritis(
         JOIN divisions d ON t.division_id = d.division_id
         JOIN users u ON t.pic_id = u.user_id
         WHERE t.status != 'Selesai'
+          AND t.deadline IS NOT NULL
+          AND t.deadline > '1000-01-01'
           AND t.deadline <= DATE_ADD(CURDATE(), INTERVAL ? DAY)
     """
     params: list[object] = [batas_hari]
