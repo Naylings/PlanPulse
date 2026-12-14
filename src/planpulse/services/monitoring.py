@@ -16,8 +16,8 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
+from planpulse.config import BATAS_HARI, PRIORITAS_TUGAS, STATUS_TUGAS
 
-from planpulse.config import BATAS_HARI, STATUS_TUGAS
 from planpulse.repositories.task_repo import (
     ambil_status_divisi_tasks,
     ambil_status_tasks,
@@ -38,7 +38,7 @@ from planpulse.utils.validators import validasi_status_tugas
 
 # Kolom hasil sortir_tugas (dipakai CLI untuk mencetak tabel)
 _KOLOM_SORTIR = ["task_id", "nama", "deadline", "priority", "status", "pic", "divisi"]
-_URUTAN_PRIORITAS = {"Tinggi": 3, "Sedang": 2, "Rendah": 1}
+_URUTAN_PRIORITAS = {p: idx for idx, p in enumerate(PRIORITAS_TUGAS, start=1)}
 
 
 def _hitung_status(status: np.ndarray) -> dict[str, int]:
@@ -54,22 +54,21 @@ def _hitung_status(status: np.ndarray) -> dict[str, int]:
 
 def _ringkas(status: np.ndarray) -> dict:
     """Bangun ringkasan progres dari array status satu kelompok tugas."""
+    status_belum, status_berjalan, status_selesai, status_tertunda = STATUS_TUGAS
     dasar = _hitung_status(status)
     total = sum(dasar.values())
 
-    persen = round(
-        float(np.mean(status == STATUS_TUGAS[2])) * 100, 1
-    ) if total > 0 else 0
+    # np.mean(status == status_selesai) = proporsi tugas selesai; 0 bila data kosong
+    persen = round(float(np.mean(status == status_selesai)) * 100, 1) if total > 0 else 0
 
     return {
         "total": total,
-        "selesai": dasar[STATUS_TUGAS[2]],
-        "berjalan": dasar[STATUS_TUGAS[1]],
-        "belum": dasar[STATUS_TUGAS[0]],
-        "tertunda": dasar[STATUS_TUGAS[3]],
+        "selesai": dasar[status_selesai],
+        "berjalan": dasar[status_berjalan],
+        "belum": dasar[status_belum],
+        "tertunda": dasar[status_tertunda],
         "persen": persen,
     }
-
 
 
 def hitung_progres_total(koneksi, division_id: str | None = None) -> dict:

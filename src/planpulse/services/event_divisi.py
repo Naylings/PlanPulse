@@ -6,7 +6,7 @@ along with coordinator validation and change history recording (FR-03, FR-04).
 
 from __future__ import annotations
 
-from planpulse.config import ROLE_PERMISSIONS, STATUS_EVENT
+from planpulse.config import STATUS_EVENT
 from planpulse.repositories.division_repo import (
     ambil_divisi_theo_id,
     ambil_semua_divisions,
@@ -34,6 +34,7 @@ from planpulse.repositories.koneksi import KoneksiMariaDB
 from planpulse.repositories.task_repo import ambil_tasks_theo_event
 from planpulse.repositories.user_repo import ambil_status_aktif_user
 from planpulse.services.audit import catat_perubahan
+from planpulse.services.auth import ambil_hak_akses
 from planpulse.utils.validators import (
     validasi_bukan_kosong,
     validasi_nilai_dalam_tuple,
@@ -210,5 +211,4 @@ def ubah_divisi(
 
 def cek_permission_event(koneksi: KoneksiMariaDB, role: str) -> bool:
     """Cek apakah role boleh mengelola event dan divisi."""
-    _ = koneksi
-    return bool(ROLE_PERMISSIONS.get(role, {}).get("kelola_event", False))
+    return bool(ambil_hak_akses(role, koneksi).get("kelola_event", False))

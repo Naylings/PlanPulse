@@ -15,6 +15,7 @@ from planpulse.cli.tampilan import (
     minta_pilihan,
     minta_teks,
     pilih_urgensi,
+    saring_opsi_menu,
     tampilkan_detail_tugas,
 )
 from planpulse.repositories.koneksi import KoneksiMariaDB
@@ -103,11 +104,20 @@ def _alur_update_checklist(koneksi: KoneksiMariaDB, user: dict[str, object]) -> 
     if checklist_id is None:
         return
     selesai = konfirmasi("Tandai sebagai selesai?")
-    updated = tugas.ubah_checklist(koneksi, task_id, checklist_id, selesai)
-    if updated > 0:
-        cetak_ok(f"Checklist {checklist_id} berhasil diperbarui.")
-    else:
-        cetak_gagal("Checklist ID tidak ditemukan.")
+    try:
+        updated = tugas.ubah_checklist(
+            koneksi,
+            task_id,
+            checklist_id,
+            selesai,
+            actor_role=str(user.get("role", "")),
+        )
+        if updated > 0:
+            cetak_ok(f"Checklist {checklist_id} berhasil diperbarui.")
+        else:
+            cetak_gagal("Checklist ID tidak ditemukan.")
+    except PermissionError as e:
+        cetak_gagal(str(e))
 
 
 def _alur_lapor_kendala(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None:
@@ -132,40 +142,43 @@ def _alur_lapor_kendala(koneksi: KoneksiMariaDB, user: dict[str, object]) -> Non
             pelapor_id=user_id,
             deskripsi=deskripsi,
             urgensi=urgensi,
+            actor_role=str(user.get("role", "")),
         )
         if rows > 0:
             cetak_ok("Kendala berhasil dilaporkan dan notifikasi dikirim ke koordinator.")
         else:
             cetak_gagal("Gagal menyimpan laporan kendala.")
-    except ValueError as e:
+    except (ValueError, PermissionError) as e:
         cetak_gagal(str(e))
 
 
 def jalankan_menu_pic(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None:
     """Jalankan loop menu utama untuk peran PIC / Staff Divisi."""
-    opsi = [
-        "Tugas Saya",
-        "Update Status",
-        "Update Checklist",
-        "Lapor Kendala",
-        "Notifikasi",
+    daftar_opsi: list[tuple[str, str | None, str]] = [
+        ("Tugas Saya", None, "tugas_saya"),
+        ("Update Status", "update_status", "update_status"),
+        ("Update Checklist", "update_status", "update_checklist"),
+        ("Lapor Kendala", "update_status", "lapor_kendala"),
+        ("Notifikasi", None, "notifikasi"),
     ]
     nama_user = str(user.get("nama", "PIC"))
 
     while True:
-        cetak_menu(opsi, f"MENU PIC — {nama_user}")
-        pilih = minta_pilihan(len(opsi))
+        opsi_aktif = saring_opsi_menu(user, daftar_opsi)
+        cetak_menu([item[0] for item in opsi_aktif], f"MENU PIC — {nama_user}")
+        pilih = minta_pilihan(len(opsi_aktif))
 
         if pilih == 0:
             print("Logout berhasil.")
             break
-        elif pilih == 1:
+        aksi = opsi_aktif[pilih - 1][2]
+        if aksi == "tugas_saya":
             _alur_tugas_saya(koneksi, user)
-        elif pilih == 2:
+        elif aksi == "update_status":
             alur_update_status_tugas(koneksi, user)
-        elif pilih == 3:
+        elif aksi == "update_checklist":
             _alur_update_checklist(koneksi, user)
-        elif pilih == 4:
+        elif aksi == "lapor_kendala":
             _alur_lapor_kendala(koneksi, user)
-        elif pilih == 5:
+        elif aksi == "notifikasi":
             alur_notifikasi(koneksi, user)

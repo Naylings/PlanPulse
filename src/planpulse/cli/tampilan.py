@@ -137,6 +137,21 @@ def cetak_gagal(pesan: str) -> None:
     print(f"[GAGAL] {pesan}")
 
 
+def saring_opsi_menu(
+    user: dict[str, object],
+    daftar_opsi: list[tuple[str, str | None, str]],
+) -> list[tuple[str, str | None, str]]:
+    """Saring daftar opsi menu berdasarkan hak akses pada sesi login (PP-023)."""
+    perms = user.get("permissions")
+    if not isinstance(perms, dict):
+        return daftar_opsi
+    return [
+        (label, fitur, aksi)
+        for label, fitur, aksi in daftar_opsi
+        if fitur is None or bool(perms.get(fitur, False))
+    ]
+
+
 def tampilkan_detail_tugas(koneksi: KoneksiMariaDB, task_id: str) -> bool:
     """Tampilkan detail lengkap satu tugas beserta checklist dan lampirannya."""
     detail = detail_tugas(koneksi, task_id)
@@ -313,6 +328,12 @@ def alur_update_status_tugas(koneksi: KoneksiMariaDB, user: dict) -> None:
 
 def alur_laporan(koneksi: KoneksiMariaDB, user: dict) -> None:
     """Alur bersama penyusunan dan ekspor laporan PDF/CSV untuk PM dan ADMIN (FR-10)."""
+    actor_role = str(user.get("role", ""))
+    perms = user.get("permissions")
+    if isinstance(perms, dict) and not perms.get("laporan", False):
+        cetak_gagal("Tidak berwenang membuka laporan.")
+        return
+
     cetak_judul("LAPORAN PROGRES & EKSPOR")
     jenis = pilih_dari_daftar("Pilih jenis laporan", JENIS_LAPORAN)
     if jenis is None:
@@ -333,8 +354,9 @@ def alur_laporan(koneksi: KoneksiMariaDB, user: dict) -> None:
             tgl_awal=tgl_awal,
             tgl_akhir=tgl_akhir,
             dibuat_oleh=int(user["user_id"]),
+            actor_role=actor_role,
         )
-    except ValueError as e:
+    except (ValueError, PermissionError) as e:
         cetak_gagal(str(e))
         return
 
@@ -360,6 +382,7 @@ def alur_laporan(koneksi: KoneksiMariaDB, user: dict) -> None:
                 tgl_awal=tgl_awal,
                 tgl_akhir=tgl_akhir,
                 dibuat_oleh=int(user["user_id"]),
+                actor_role=actor_role,
             )
             cetak_ok(f"Laporan CSV tersimpan di: {path_csv}")
         elif pilih == 2:
@@ -371,9 +394,10 @@ def alur_laporan(koneksi: KoneksiMariaDB, user: dict) -> None:
                 tgl_awal=tgl_awal,
                 tgl_akhir=tgl_akhir,
                 dibuat_oleh=int(user["user_id"]),
+                actor_role=actor_role,
             )
             cetak_ok(f"Laporan PDF tersimpan di: {path_pdf}")
-    except (ValueError, ImportError, OSError) as e:
+    except (ValueError, PermissionError, ImportError, OSError) as e:
         cetak_gagal(str(e))
 
 

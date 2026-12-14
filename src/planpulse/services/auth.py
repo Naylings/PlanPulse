@@ -12,8 +12,10 @@ from __future__ import annotations
 from planpulse.config import ROLE_PERMISSIONS
 from planpulse.repositories.koneksi import KoneksiMariaDB
 from planpulse.repositories.user_repo import (
+    ambil_permissions_role,
     ambil_user_theo_email,
     cek_email_terdaftar,
+    hitung_total_role_permissions,
     tambah_user,
 )
 from planpulse.utils.keamanan import buat_salt, hash_password, verifikasi_password
@@ -24,10 +26,36 @@ from planpulse.utils.validators import (
 )
 
 
-def ambil_hak_akses(role: str) -> dict[str, bool]:
-    """Ambil salinan dictionary hak akses untuk role tertentu."""
+def ambil_hak_akses(
+    role: str, koneksi: KoneksiMariaDB | None = None
+) -> dict[str, bool]:
+    """Ambil salinan dictionary hak akses untuk role tertentu.
+
+    Jika koneksi tersedia dan tabel role_permissions terisi, hak akses diambil
+    dari database agar perubahan oleh Tim IT langsung berlaku saat login berikutnya.
+    """
+    template = ROLE_PERMISSIONS.get(role)
+    if template is None:
+        return {}
+
+    if koneksi is not None and hitung_total_role_permissions(koneksi) > 0:
+        fitur_aktif = set(ambil_permissions_role(koneksi, role))
+        semua_fitur = set(ROLE_PERMISSIONS["PM"].keys()) | fitur_aktif
+        return {fitur: (fitur in fitur_aktif) for fitur in sorted(semua_fitur)}
+
     # Ambil konfigurasi hak akses dari config.py agar aman dari mutasi
-    return dict(ROLE_PERMISSIONS.get(role, {}))
+    return dict(template)
+
+
+def periksa_hak_akses(
+    koneksi: KoneksiMariaDB | None,
+    actor_role: str | None,
+    fitur: str,
+    pesan: str = "[GAGAL] Tidak berwenang melakukan aksi ini.",
+) -> None:
+    """Pastikan actor_role memiliki izin pada fitur; tolak dengan PermissionError bila tidak."""
+    if not actor_role or not ambil_hak_akses(actor_role, koneksi).get(fitur, False):
+        raise PermissionError(pesan)
 
 
 def daftar_akun(
@@ -115,7 +143,7 @@ def login(koneksi: KoneksiMariaDB, email: str, password: str) -> tuple[dict | No
 
     # Verifikasi kecocokan password plaintext dengan hash + salt yang tersimpan
     if verifikasi_password(password, password_hash_db):
-        permissions = ambil_hak_akses(role_db)
+        permissions = ambil_hak_akses(role_db, koneksi)
         dict_user = {
             "user_id": user_id,
             "nama": nama,

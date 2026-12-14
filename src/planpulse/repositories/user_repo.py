@@ -145,3 +145,33 @@ def cek_email_terdaftar(koneksi: KoneksiMariaDB, email: str) -> bool:
     query = "SELECT COUNT(*) FROM users WHERE email = ?"
     results = koneksi.select(query, (email,))
     return bool(results and results[0][0] > 0)
+
+
+def hitung_total_role_permissions(koneksi: KoneksiMariaDB) -> int:
+    """Hitung jumlah baris pada tabel role_permissions."""
+    query = "SELECT COUNT(*) FROM role_permissions"
+    results = koneksi.select(query)
+    if isinstance(results, list) and results:
+        return int(results[0][0])
+    return 0
+
+
+def ambil_permissions_role(koneksi: KoneksiMariaDB, role: str) -> list[str]:
+    """Ambil daftar fitur yang diizinkan untuk suatu role dari tabel role_permissions."""
+    query = "SELECT fitur FROM role_permissions WHERE role = ? ORDER BY fitur"
+    results = koneksi.select(query, (role,))
+    if not isinstance(results, list):
+        return []
+    return [str(row[0]) for row in results]
+
+
+def tambah_role_permission(koneksi: KoneksiMariaDB, role: str, fitur: str) -> int:
+    """Berikan izin fitur tertentu pada suatu role di tabel role_permissions."""
+    query = "INSERT IGNORE INTO role_permissions (role, fitur) VALUES (?, ?)"
+    return koneksi.insert(query, (role, fitur))
+
+
+def hapus_role_permission(koneksi: KoneksiMariaDB, role: str, fitur: str) -> int:
+    """Cabut izin fitur tertentu dari suatu role di tabel role_permissions."""
+    query = "DELETE FROM role_permissions WHERE role = ? AND fitur = ?"
+    return koneksi.delete(query, (role, fitur))

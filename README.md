@@ -380,7 +380,7 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
   - Acceptance: semua library dapat di-import.
 - [x] **PP-003 — Git hygiene** — `.gitignore` (`.venv`, `.env`, `__pycache__`, `attachments/`, `data/exports/`, `logs/`), `.env.example`.
   - Acceptance: file lokal dan rahasia tidak ikut commit.
-- [ ] **PP-004 — Konstanta dan config** (`config.py`: STATUS, PRIORITAS, URGENSI, BATAS_HARI, ROLE_PERMISSIONS sebagai `tuple`/`dict`).
+- [x] **PP-004 — Konstanta dan config** (`config.py`: STATUS, PRIORITAS, URGENSI, BATAS_HARI, ROLE_PERMISSIONS sebagai `tuple`/`dict`).
   - Acceptance: tidak ada nilai status ditulis berulang di kode.
 
 ### EPIC 1 — Fondasi data: tipe data, file, database (NFR-MA-01)
@@ -389,26 +389,26 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
   - Acceptance: seluruh tabel terbentuk tanpa error; relasi melingkar `users`↔`divisions` ditangani dengan `ALTER TABLE`.
 - [x] **PP-011 — Koneksi Python ke MariaDB** (`repositories/koneksi.py`, baca `.env`, tangani error).
   - Acceptance: koneksi sukses/gagal menampilkan pesan jelas.
-- [ ] **PP-012 — Repository CRUD** untuk setiap tabel dengan parameterized query.
+- [x] **PP-012 — Repository CRUD** untuk setiap tabel dengan parameterized query.
   - Acceptance: data tersimpan dan terbaca kembali setelah program ditutup.
 - [x] **PP-013 — Seed data** (`seed.sql`): satu akun demo per role, 2 event, 4 divisi, ±30 tugas, beberapa kendala.
   - Acceptance: seluruh skenario demo dapat dijalankan dari data seed.
-- [ ] **PP-014 — Validators** (`validators.py`: tidak kosong, tanggal `YYYY-MM-DD`, nilai dalam `tuple` baku, ID ada).
+- [x] **PP-014 — Validators** (`validators.py`: tidak kosong, tanggal `YYYY-MM-DD`, nilai dalam `tuple` baku, ID ada).
   - Acceptance: input salah ditolak dan diulang dengan `while`.
-- [ ] **PP-015 — File handler** (`file_handler.py`: tulis log dengan `open(..., "a")`, salin file dengan `rb`/`wb`).
+- [x] **PP-015 — File handler** (`file_handler.py`: tulis log dengan `open(..., "a")`, salin file dengan `rb`/`wb`).
   - Acceptance: log bertambah; berkas tersalin utuh.
 
 ### EPIC 2 — Proses 1.0 Login dan Kelola Akun/Hak Akses (FR-12, NFR-SE-01, NFR-SE-02)
 
 - [x] **PP-020 — Hash password** (`keamanan.py`: `hashlib.pbkdf2_hmac` + salt acak).
   - Acceptance: password di database tidak terbaca; hash berbeda untuk password yang sama (salt).
-- [ ] **PP-021 — Autentikasi (1.1)**: login email+password, maksimal 3 percobaan (loop), akun nonaktif ditolak, kembalikan `dict` user dan hak akses.
+- [x] **PP-021 — Autentikasi (1.1)**: login email+password, maksimal 3 percobaan (loop), akun nonaktif ditolak, kembalikan `dict` user dan hak akses.
   - Acceptance: login benar masuk menu sesuai role; 3 kali salah kembali ke menu awal.
-- [ ] **PP-022 — Kelola akun (1.2)**: tambah, ubah, nonaktifkan (menu IT).
+- [x] **PP-022 — Kelola akun (1.2)**: tambah, ubah, nonaktifkan (menu IT).
   - Acceptance: email unik; akun nonaktif tidak bisa login; tidak ada hapus permanen.
-- [ ] **PP-023 — Kelola role & hak akses (1.3)**: ubah role pengguna dan isi `role_permissions`.
+- [x] **PP-023 — Kelola role & hak akses (1.3)**: ubah role pengguna dan isi `role_permissions`.
   - Acceptance: perubahan hak akses langsung memengaruhi menu pengguna pada login berikutnya.
-- [ ] **PP-024 — Penegakan hak akses di services**: setiap function sensitif memeriksa role.
+- [x] **PP-024 — Penegakan hak akses di services**: setiap function sensitif memeriksa role.
   - Acceptance: PIC tidak dapat membuka laporan; ADMIN tidak dapat mengubah data tugas.
 
 ### EPIC 3 — Proses 2.0 Kelola Event, Divisi, Tugas, dan PIC (FR-04, FR-05, FR-06)

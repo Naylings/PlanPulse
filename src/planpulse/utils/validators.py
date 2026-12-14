@@ -1,17 +1,15 @@
-"""Validasi input untuk PlanPulse Versi 1 (MF).
-
-Modul ini berisi fungsi-fungsi validasi yang dipakai oleh services
-sebelum data dimasukkan ke database. Semua fungsi mengembalikan
-(True/False) atau pesan kesalahan (str), sesuai NFR-O-01 (pesan jelas).
-"""
-
 from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
 
-from planpulse.config import STATUS_TUGAS
-
+from planpulse.config import (
+    JENIS_LAPORAN,
+    PRIORITAS_TUGAS,
+    ROLE_PERMISSIONS,
+    STATUS_TUGAS,
+    URGENSI_KENDALA,
+)
 _EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -93,7 +91,7 @@ def validasi_nilai_dalam_tuple(
 
 def validasi_role(
     role: str | None = None,
-    role_valid: tuple[str, ...] = ("PM", "KOORDINATOR", "PIC", "ADMIN", "IT"),
+    role_valid: tuple[str, ...] = tuple(ROLE_PERMISSIONS.keys()),
 ) -> tuple[bool, str | None]:
     """Validasi nilai role.
 
@@ -113,7 +111,7 @@ def validasi_role(
 
 def validasi_prioritas(
     prioritas: str | None = None,
-    tuple_baku: tuple[str, ...] = ("Rendah", "Sedang", "Tinggi"),
+    tuple_baku: tuple[str, ...] = PRIORITAS_TUGAS,
 ) -> tuple[bool, str | None]:
     """Validasi nilai prioritas.
 
@@ -136,7 +134,7 @@ def validasi_prioritas(
 
 def validasi_urgensi(
     urgensi: str | None = None,
-    tuple_baku: tuple[str, ...] = ("Rendah", "Sedang", "Tinggi"),
+    tuple_baku: tuple[str, ...] = URGENSI_KENDALA,
 ) -> tuple[bool, str | None]:
     """Validasi nilai urgensi kendala.
 
@@ -179,7 +177,7 @@ def validasi_status_tugas(
 
 def validasi_jenis_laporan(
     jenis: str | None = None,
-    tuple_baku: tuple[str, ...] = ("Progres", "Kendala", "Tugas Selesai"),
+    tuple_baku: tuple[str, ...] = JENIS_LAPORAN,
 ) -> tuple[bool, str | None]:
     """Validasi jenis laporan.
 

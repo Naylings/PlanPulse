@@ -6,12 +6,15 @@ referencing DFD Processes 2.2 (Manage Tasks & PIC) and 2.3 (Display Task List).
 
 from __future__ import annotations
 
-from planpulse.config import ROLE_PERMISSIONS
+from pathlib import Path
+from uuid import uuid4
+
+from planpulse.config import ATTACHMENTS_DIR, STATUS_TUGAS
 from planpulse.repositories.task_repo import (
     ambil_attachment_theo_task,
-    ambil_task_theo_id,
     ambil_checklist_theo_task,
     ambil_semua_tasks,
+    ambil_task_theo_id,
     ambil_tasks_theo_divisi,
     ambil_tasks_theo_event,
     ambil_tasks_theo_pic,
@@ -27,6 +30,38 @@ from planpulse.repositories.task_repo import (
 from planpulse.repositories.task_repo import (
     ubah_checklist as repo_ubah_checklist,
 )
+from planpulse.services.auth import ambil_hak_akses, periksa_hak_akses
+from planpulse.utils.file_handler import salin_lampiran
+
+
+def _pastikan_hak_kelola_tugas(
+    koneksi,
+    actor_role: str | None,
+    actor_division_id: str | None = None,
+    division_id: str | None = None,
+    task_id: str | None = None,
+) -> None:
+    """Pastikan aktor berwenang mengelola tugas (dan berada dalam divisi sendiri untuk KOORDINATOR)."""
+    if actor_role is None:
+        return
+    periksa_hak_akses(
+        koneksi,
+        actor_role,
+        "kelola_tugas",
+        "[GAGAL] Tidak berwenang mengelola tugas.",
+    )
+    if actor_role == "KOORDINATOR":
+        target_div = division_id
+        if target_div is None and task_id is not None:
+            tugas_row = ambil_task_theo_id(koneksi, task_id)
+            if isinstance(tugas_row, tuple) and len(tugas_row) > 4:
+                target_div = str(tugas_row[4])
+        if target_div is not None and (
+            not actor_division_id or str(target_div) != str(actor_division_id)
+        ):
+            raise PermissionError(
+                "[GAGAL] Koordinator hanya dapat mengelola tugas di divisinya sendiri."
+            )
 
 
 def buat_tugas(
@@ -39,28 +74,21 @@ def buat_tugas(
     pic_id: int,
     deadline,
     prioritas: str,
-    status: str = "Belum Dimulai",
+    status: str = STATUS_TUGAS[0],
+    actor_role: str | None = None,
+    actor_division_id: str | None = None,
 ) -> int:
     """Buat tugas SOP baru.
 
     Hanya KOORDINATOR bisa buat di divisinya, PM bisa semua.
     PIC harus pengguna aktif.
-
-    Args:
-        koneksi: Instance KoneksiMariaDB.
-        task_id: ID tugas unik.
-        nama: Nama tugas.
-        deskripsi: Deskripsi tugas.
-        event_id: ID event.
-        division_id: ID divisi.
-        pic_id: ID PIC (user).
-        deadline: Tanggal deadline.
-        prioritas: Prioritas (Rendah, Sedang, Tinggi).
-        status: Status awal.
-
-    Returns:
-        Jumlah baris yang terpengaruh.
     """
+    _pastikan_hak_kelola_tugas(
+        koneksi,
+        actor_role,
+        actor_division_id=actor_division_id,
+        division_id=division_id,
+    )
     return tambah_task(
         koneksi,
         task_id,
@@ -82,27 +110,35 @@ def ubah_tugas(
     deskripsi: str | None = None,
     prioritas: str | None = None,
     status: str | None = None,
+    actor_role: str | None = None,
+    actor_division_id: str | None = None,
 ) -> int:
     """Update data tugas.
 
-    Hanya pembuat tugas, KOORDINATOR (divisi), atau PM yang boleh ubah.
-
-    Args:
-        koneksi: Instance KoneksiMariaDB.
-        task_id: ID tugas.
-        nama: Nama baru (opsional).
-        deskripsi: Deskripsi baru (opsional).
-        prioritas: Prioritas baru (opsional).
-        status: Status baru (opsional).
-
-    Returns:
-        Jumlah baris yang terpengaruh.
+    Hanya KOORDINATOR (divisi) atau PM yang boleh ubah.
     """
+    _pastikan_hak_kelola_tugas(
+        koneksi,
+        actor_role,
+        actor_division_id=actor_division_id,
+        task_id=task_id,
+    )
     return ubah_task(koneksi, task_id, nama, deskripsi, prioritas, status)
 
 
-def hapus_tugas(koneksi, task_id: str) -> int:
+def hapus_tugas(
+    koneksi,
+    task_id: str,
+    actor_role: str | None = None,
+    actor_division_id: str | None = None,
+) -> int:
     """Hapus tugas berdasarkan ID."""
+    _pastikan_hak_kelola_tugas(
+        koneksi,
+        actor_role,
+        actor_division_id=actor_division_id,
+        task_id=task_id,
+    )
     return hapus_task(koneksi, task_id)
 
 
@@ -162,37 +198,39 @@ def daftar_checklist(koneksi, task_id: str) -> list[tuple]:
     return ambil_checklist_theo_task(koneksi, task_id)
 
 
-def tambah_checklist(koneksi, task_id: str, item: str, selesai: bool = False) -> int:
+def tambah_checklist(
+    koneksi,
+    task_id: str,
+    item: str,
+    selesai: bool = False,
+    actor_role: str | None = None,
+    actor_division_id: str | None = None,
+) -> int:
     """Tambah item checklist ke tugas.
 
-    Hanya pembuat tugas, KOORDINATOR, atau PM yang boleh menambah checklist.
-
-    Args:
-        koneksi: Instance KoneksiMariaDB.
-        task_id: ID tugas.
-        item: Item checklist.
-        selesai: Sudah selesai (default False).
-
-    Returns:
-        Jumlah baris yang terpengaruh.
+    Hanya KOORDINATOR atau PM yang boleh menambah checklist.
     """
+    _pastikan_hak_kelola_tugas(
+        koneksi,
+        actor_role,
+        actor_division_id=actor_division_id,
+        task_id=task_id,
+    )
     return repo_tambah_checklist(koneksi, task_id, item, selesai)
 
 
 def ubah_checklist(
-    koneksi, task_id: str | int | None, checklist_id: int, selesai: bool
+    koneksi,
+    task_id: str | int | None,
+    checklist_id: int,
+    selesai: bool,
+    actor_role: str | None = None,
 ) -> int:
-    """Update status checklist item.
-
-    Args:
-        koneksi: Instance KoneksiMariaDB.
-        task_id: ID tugas (untuk konteks pemanggil).
-        checklist_id: ID checklist item.
-        selesai: Status selesai.
-
-    Returns:
-        Jumlah baris yang terpengaruh.
-    """
+    """Update status checklist item (hanya role dengan update_status atau kelola_tugas)."""
+    if actor_role is not None:
+        perms = ambil_hak_akses(actor_role, koneksi)
+        if not (perms.get("update_status", False) or perms.get("kelola_tugas", False)):
+            raise PermissionError("[GAGAL] Tidak berwenang mengubah checklist tugas.")
     _ = task_id
     return repo_ubah_checklist(koneksi, checklist_id, selesai)
 
@@ -203,46 +241,46 @@ def daftar_lampiran(koneksi, task_id: str) -> list[tuple]:
 
 
 def tambah_lampiran(
-    koneksi, task_id: str, nama_file: str, path: str, diunggah_oleh: int
+    koneksi,
+    task_id: str,
+    nama_file: str,
+    path: str,
+    diunggah_oleh: int,
+    actor_role: str | None = None,
+    actor_division_id: str | None = None,
 ) -> int:
-    """Tambah lampiran ke tugas.
+    """Salin berkas lampiran ke folder ATTACHMENTS_DIR lalu simpan metadata ke database."""
+    _pastikan_hak_kelola_tugas(
+        koneksi,
+        actor_role,
+        actor_division_id=actor_division_id,
+        task_id=task_id,
+    )
+    sumber = Path(path)
+    if not sumber.is_file():
+        raise FileNotFoundError(f"File lampiran tidak ditemukan: {path}")
 
-    Args:
-        koneksi: Instance KoneksiMariaDB.
-        task_id: ID tugas.
-        nama_file: Nama file lampiran.
-        path: Path file di disk.
-        diunggah_oleh: ID pengguna yang mengunggah.
+    folder_tujuan = Path(ATTACHMENTS_DIR)
+    folder_tujuan.mkdir(parents=True, exist_ok=True)
+    nama_aman = Path(nama_file).name or sumber.name
+    tujuan = folder_tujuan / f"{task_id}_{uuid4().hex[:8]}_{nama_aman}"
+    if not salin_lampiran(str(sumber), str(tujuan)):
+        raise OSError(f"Gagal menyalin file lampiran ke: {tujuan}")
 
-    Returns:
-        Jumlah baris yang terpengaruh.
-    """
-    return tambah_attachment(koneksi, task_id, nama_file, path, diunggah_oleh)
+    return tambah_attachment(
+        koneksi, task_id, nama_aman, str(tujuan), diunggah_oleh
+    )
 
 
-def hapus_lampiran(koneksi, attachment_id: int) -> int:
-    """Hapus lampiran tugas.
-
-    Args:
-        koneksi: Instance KoneksiMariaDB.
-        attachment_id: ID lampiran.
-
-    Returns:
-        Jumlah baris yang terpengaruh.
-    """
+def hapus_lampiran(
+    koneksi, attachment_id: int, actor_role: str | None = None
+) -> int:
+    """Hapus lampiran tugas."""
+    _pastikan_hak_kelola_tugas(koneksi, actor_role)
     return hapus_attachment(koneksi, attachment_id)
 
 
 def cek_permission_tugas(koneksi, role: str, user_id: int | None = None) -> bool:
-    """Cek apakah role boleh mengelola tugas.
-
-    Args:
-        koneksi: Instance KoneksiMariaDB.
-        role: Role pengguna.
-        user_id: ID pengguna (opsional, untuk cek additional).
-
-    Returns:
-        True jika boleh, False jika tidak.
-    """
-    _ = (koneksi, user_id)
-    return bool(ROLE_PERMISSIONS.get(role, {}).get("kelola_tugas", False))
+    """Cek apakah role boleh mengelola tugas."""
+    _ = user_id
+    return bool(ambil_hak_akses(role, koneksi).get("kelola_tugas", False))
