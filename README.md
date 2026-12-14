@@ -413,9 +413,9 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
 
 ### EPIC 3 — Proses 2.0 Kelola Event, Divisi, Tugas, dan PIC (FR-04, FR-05, FR-06)
 
-- [ ] **PP-030 — Kelola event & divisi (2.1)**: tambah/ubah/tampil event (nama, tanggal, status) dan divisi beserta koordinator.
+- [x] **PP-030 — Kelola event & divisi (2.1)**: tambah/ubah/tampil event (nama, tanggal, status) dan divisi beserta koordinator.
   - Acceptance: koordinator harus pengguna aktif berrole `KOORDINATOR`; perubahan tercatat di riwayat.
-- [ ] **PP-031 — Buat & ubah tugas SOP (2.2)**: nama, deskripsi, event, divisi, PIC, deadline, prioritas.
+- [x] **PP-031 — Buat & ubah tugas SOP (2.2)**: nama, deskripsi, event, divisi, PIC, deadline, prioritas.
   - Acceptance: Koordinator hanya dapat membuat tugas di divisinya; PM dapat semua; PIC harus pengguna aktif.
 - [ ] **PP-032 — Checklist tugas**: item bebas per tugas agar sesuai format SOP tiap divisi; tandai selesai.
   - Acceptance: jumlah item tidak dibatasi; persentase checklist dapat dihitung.
