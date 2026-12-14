@@ -1,3 +1,10 @@
+"""Validasi input untuk PlanPulse Versi 1 (MF).
+
+Modul ini berisi fungsi-fungsi validasi yang dipakai oleh services
+sebelum data dimasukkan ke database. Semua fungsi mengembalikan
+(True/False) atau pesan kesalahan (str), sesuai NFR-O-01 (pesan jelas).
+"""
+
 from __future__ import annotations
 
 import re
@@ -10,6 +17,7 @@ from planpulse.config import (
     STATUS_TUGAS,
     URGENSI_KENDALA,
 )
+
 _EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 

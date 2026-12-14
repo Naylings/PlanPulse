@@ -66,6 +66,7 @@ def _alur_buat_tugas_divisi(koneksi: KoneksiMariaDB, user: dict[str, object]) ->
             prioritas=prioritas,
             actor_role=str(user.get("role", "")),
             actor_division_id=str(actor_div) if actor_div is not None else None,
+            actor_id=int(str(raw_user_id)),
         )
         if rows > 0:
             cetak_ok(f"Tugas {task_id} berhasil dibuat untuk divisi {division_id}.")
@@ -149,6 +150,7 @@ def _alur_tugas_divisi(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
                     status=status,
                     actor_role=actor_role,
                     actor_division_id=div_str,
+                    actor_id=actor_id,
                 )
                 if updated > 0:
                     cetak_ok(f"Tugas {task_id} berhasil diperbarui.")
@@ -163,6 +165,7 @@ def _alur_tugas_divisi(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
                     item,
                     actor_role=actor_role,
                     actor_division_id=div_str,
+                    actor_id=actor_id,
                 )
                 if added > 0:
                     cetak_ok("Item checklist berhasil ditambahkan.")
@@ -196,25 +199,19 @@ def _alur_tindak_lanjut_kendala(
 ) -> None:
     """Alur tindak lanjut atau eskalasi kendala ke PM oleh Koordinator (FR-09)."""
     cetak_judul("TINDAK LANJUT KENDALA")
-    query = """
-        SELECT i.issue_id, i.task_id, t.nama AS nama_tugas, u.nama AS pelapor,
-               i.urgensi, i.status_eskalasi, i.tindak_lanjut, i.deskripsi
-        FROM issues i
-        LEFT JOIN tasks t ON i.task_id = t.task_id
-        LEFT JOIN users u ON i.pelapor_id = u.user_id
-        ORDER BY i.issue_id DESC
-    """
-    rows = koneksi.select(query)
+    div_id = user.get("division_id")
+    div_str = str(div_id) if div_id is not None else None
+    rows = status_kendala.daftar_kendala(koneksi, division_id=div_str)
     tampilan_rows = [
         (
             r[0],
             r[1],
-            r[2] or "-",
-            r[3] or "-",
+            r[8] or "-",
+            r[9] or "-",
             r[4],
             r[5] or "-",
             r[6] or "-",
-            r[7],
+            r[3],
         )
         for r in rows
     ]
@@ -260,18 +257,18 @@ def _alur_tindak_lanjut_kendala(
             else:
                 cetak_gagal(f"Kendala {issue_id} tidak ditemukan.")
         else:
-            updated = status_kendala.tindak_lanjut(
+            updated = status_kendala.eskalasi(
                 koneksi,
                 issue_id,
                 actor_id,
-                f"[ESKALASI PM] {catatan}",
+                catatan,
                 actor_role=actor_role,
             )
             if updated > 0:
                 cetak_ok(f"Kendala {issue_id} berhasil dieskalasi ke PM.")
             else:
                 cetak_gagal(f"Kendala {issue_id} tidak ditemukan.")
-    except PermissionError as e:
+    except (ValueError, PermissionError) as e:
         cetak_gagal(str(e))
 
 

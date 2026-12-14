@@ -246,6 +246,7 @@ def _alur_kelola_tugas(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
                     deadline,
                     prioritas,
                     actor_role=actor_role,
+                    actor_id=actor_id,
                 )
                 if rows > 0:
                     cetak_ok(f"Tugas {task_id} berhasil dibuat.")
@@ -279,6 +280,7 @@ def _alur_kelola_tugas(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
                     prioritas=prioritas,
                     status=status,
                     actor_role=actor_role,
+                    actor_id=actor_id,
                 )
                 if rows > 0:
                     cetak_ok(f"Tugas {task_id} berhasil diperbarui.")
@@ -289,7 +291,9 @@ def _alur_kelola_tugas(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
                 if not konfirmasi(f"Yakin menghapus tugas {task_id}?"):
                     print("Penghapusan dibatalkan.")
                     continue
-                rows = tugas.hapus_tugas(koneksi, task_id, actor_role=actor_role)
+                rows = tugas.hapus_tugas(
+                    koneksi, task_id, actor_role=actor_role, actor_id=actor_id
+                )
                 if rows > 0:
                     cetak_ok(f"Tugas {task_id} berhasil dihapus.")
                 else:
@@ -298,7 +302,7 @@ def _alur_kelola_tugas(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
                 task_id = minta_teks("Task ID: ")
                 item = minta_teks("Nama item checklist: ")
                 rows = tugas.tambah_checklist(
-                    koneksi, task_id, item, actor_role=actor_role
+                    koneksi, task_id, item, actor_role=actor_role, actor_id=actor_id
                 )
                 if rows > 0:
                     cetak_ok("Item checklist berhasil ditambahkan.")
@@ -331,25 +335,17 @@ def _alur_kendala_eskalasi(
 ) -> None:
     """Tampilkan daftar kendala dan beri keputusan / ubah status eskalasi (FR-09)."""
     cetak_judul("KENDALA & ESKALASI")
-    query = """
-        SELECT i.issue_id, i.task_id, t.nama AS nama_tugas, u.nama AS pelapor,
-               i.urgensi, i.status_eskalasi, i.tindak_lanjut, i.deskripsi
-        FROM issues i
-        LEFT JOIN tasks t ON i.task_id = t.task_id
-        LEFT JOIN users u ON i.pelapor_id = u.user_id
-        ORDER BY i.issue_id DESC
-    """
-    rows = koneksi.select(query)
+    rows = status_kendala.daftar_kendala(koneksi)
     tampilan_rows = [
         (
             r[0],
             r[1],
-            r[2] or "-",
-            r[3] or "-",
+            r[8] or "-",
+            r[9] or "-",
             r[4],
             r[5] or "-",
             r[6] or "-",
-            r[7],
+            r[3],
         )
         for r in rows
     ]
@@ -386,14 +382,15 @@ def _alur_kendala_eskalasi(
             koneksi,
             issue_id,
             actor_id,
-            f"[{status_baru}] {keputusan}",
+            keputusan,
+            status_eskalasi=status_baru,
             actor_role=str(user.get("role", "")),
         )
         if updated > 0:
             cetak_ok(f"Kendala {issue_id} diperbarui menjadi '{status_baru}'.")
         else:
             cetak_gagal(f"Kendala {issue_id} tidak ditemukan.")
-    except PermissionError as e:
+    except (ValueError, PermissionError) as e:
         cetak_gagal(str(e))
 
 

@@ -8,7 +8,9 @@ from __future__ import annotations
 from planpulse.repositories.koneksi import KoneksiMariaDB
 
 
-def ambil_semua_issues(koneksi: KoneksiMariaDB) -> list[tuple]:
+def ambil_semua_issues(
+    koneksi: KoneksiMariaDB, division_id: str | None = None
+) -> list[tuple]:
     """Ambil semua data kendala beserta nama tugas dan pelapor."""
     query = """
         SELECT i.issue_id, i.task_id, i.pelapor_id, i.deskripsi, i.urgensi,
@@ -18,9 +20,13 @@ def ambil_semua_issues(koneksi: KoneksiMariaDB) -> list[tuple]:
         FROM issues i
         LEFT JOIN tasks t ON i.task_id = t.task_id
         LEFT JOIN users u ON i.pelapor_id = u.user_id
-        ORDER BY i.dibuat DESC
     """
-    return koneksi.select(query)
+    params: list[object] = []
+    if division_id is not None:
+        query += " WHERE t.division_id = ?"
+        params.append(division_id)
+    query += " ORDER BY i.dibuat DESC, i.issue_id DESC"
+    return koneksi.select(query, tuple(params) if params else None)
 
 
 def ambil_issue_theo_id(koneksi: KoneksiMariaDB, issue_id: str) -> tuple | None:
