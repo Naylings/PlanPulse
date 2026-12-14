@@ -456,11 +456,11 @@ Task disusun per proses DFD. Kolom FR/NFR pada tiap task menunjukkan kebutuhan S
 
 - [x] **PP-060 — Susun laporan (5.1)**: pandas `read_sql_query` + `JOIN`; filter event/divisi/periode; rekap progres, kendala, tugas selesai.
   - Acceptance: isi laporan sama dengan data database.
-- [ ] **PP-061 — Ekspor CSV (5.2)**: `to_csv` ke `data/exports/`; catat ke tabel `reports`.
+- [x] **PP-061 — Ekspor CSV (5.2)**: `to_csv` ke `data/exports/`; catat ke tabel `reports`.
   - Acceptance: header benar, file tidak menimpa laporan lama (nama berstempel waktu).
-- [ ] **PP-062 — Ekspor PDF (5.2)**: `fpdf2` untuk tabel ringkasan.
+- [x] **PP-062 — Ekspor PDF (5.2)**: `fpdf2` untuk tabel ringkasan.
   - Acceptance: PDF terbuka dan memuat data yang sama dengan CSV.
-- [ ] **PP-063 — Bukti & riwayat penyelesaian (5.3)**: ADMIN melihat status, riwayat, dan lampiran **hanya baca**.
+- [x] **PP-063 — Bukti & riwayat penyelesaian (5.3)**: ADMIN melihat status, riwayat, dan lampiran **hanya baca**.
   - Acceptance: tidak ada menu ubah/hapus untuk ADMIN.
 
 ### EPIC 7 — NFR, integrasi, dan dokumentasi

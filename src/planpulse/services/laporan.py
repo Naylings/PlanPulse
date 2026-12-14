@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
+from planpulse.config import STATUS_TUGAS
 from planpulse.repositories.event_repo import ambil_satu_event_id
 from planpulse.repositories.history_repo import (
     ambil_history_theo_task,
@@ -26,7 +27,10 @@ from planpulse.repositories.report_repo import (
     tambah_report,
 )
 from planpulse.services.auth import periksa_hak_akses
-from planpulse.utils.validators import validasi_jenis_laporan
+from planpulse.utils.validators import (
+    validasi_jenis_laporan,
+    validasi_tanggal_YYYY_MM_DD,
+)
 
 _PROGRES_COLUMNS = ["task_id", "nama_tugas", "status", "divisi", "pic", "deadline"]
 _KENDALA_COLUMNS = [
@@ -63,6 +67,12 @@ def susun_laporan(
     valid, pesan = validasi_jenis_laporan(jenis)
     if not valid:
         raise ValueError(pesan)
+    valid, pesan = validasi_tanggal_YYYY_MM_DD(tgl_awal, "tgl_awal")
+    if not valid:
+        raise ValueError(pesan)
+    valid, pesan = validasi_tanggal_YYYY_MM_DD(tgl_akhir, "tgl_akhir")
+    if not valid:
+        raise ValueError(pesan)
 
     if jenis == "Kendala":
         rows = ambil_data_laporan_kendala(
@@ -86,7 +96,7 @@ def susun_laporan(
     df = pd.DataFrame(rows, columns=_PROGRES_COLUMNS)
     if jenis == "Tugas Selesai":
         # Saring hanya tugas yang sudah berstatus Selesai
-        mask = df["status"] == "Selesai"
+        mask = df["status"] == STATUS_TUGAS[2]
         filtered = cast(pd.DataFrame, df.loc[mask])
         return filtered.reset_index(drop=True)
     return df
@@ -105,9 +115,13 @@ def _siapkan_path_ekspor(
         event_name = ambil_satu_event_id(koneksi) or "unknown"
         timestamp = datetime.now(ZoneInfo("Asia/Jakarta")).strftime("%Y%m%d_%H%M%S")
         jenis_slug = jenis.lower().replace(" ", "_")
-        target = Path(
-            f"data/exports/laporan_{jenis_slug}_{event_name}_{timestamp}.{ext}"
-        )
+        folder = Path("data/exports")
+        base = f"laporan_{jenis_slug}_{event_name}_{timestamp}"
+        target = folder / f"{base}.{ext}"
+        urut = 1
+        while target.exists():
+            target = folder / f"{base}_{urut}.{ext}"
+            urut += 1
 
     target.parent.mkdir(parents=True, exist_ok=True)
     return target
@@ -203,19 +217,28 @@ def ekspor_pdf(
 
     target = _siapkan_path_ekspor(koneksi, jenis, "pdf", path_file)
 
-    pdf = FPDF()
+    pdf = FPDF(orientation="L")
     pdf.add_page()
-    pdf.set_font("Helvetica", size=12)
+    pdf.set_font("Helvetica", style="B", size=12)
     pdf.cell(
         0, 10, f"Laporan {jenis} PlanPulse", align="C", new_x="LMARGIN", new_y="NEXT"
     )
-    pdf.ln(6)
+    pdf.ln(4)
 
-    pdf.set_font("Helvetica", size=10)
-    for _, row in df.iterrows():
-        line = " | ".join(f"{col}: {val}" for col, val in row.to_dict().items())
-        pdf.multi_cell(0, 8, line, new_x="LMARGIN", new_y="NEXT")
-        pdf.ln(2)
+    pdf.set_font("Helvetica", size=9)
+    with pdf.table(text_align="LEFT") as table:
+        header_row = table.row()
+        for col in df.columns:
+            header_row.cell(str(col))
+        for _, row in df.iterrows():
+            data_row = table.row()
+            for col in df.columns:
+                teks = (
+                    str(row[col])
+                    .encode("latin-1", errors="replace")
+                    .decode("latin-1")
+                )
+                data_row.cell(teks)
 
     pdf.output(str(target))
 
