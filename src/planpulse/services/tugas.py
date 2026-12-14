@@ -13,9 +13,11 @@ from planpulse.config import ATTACHMENTS_DIR, STATUS_TUGAS
 from planpulse.repositories.user_repo import ambil_status_aktif_user
 from planpulse.repositories.task_repo import (
     ambil_attachment_theo_task,
+    ambil_attachment_theo_id,
     ambil_checklist_theo_task,
     ambil_semua_tasks,
     ambil_task_theo_id,
+    ambil_task_pic_theo_id,
     ambil_tasks_theo_divisi,
     ambil_tasks_theo_event,
     ambil_tasks_theo_pic,
@@ -260,16 +262,14 @@ def hapus_tugas(
         catat_perubahan(koneksi, None, actor_id, f"Menghapus tugas {task_id}")
     return rows
 
-
 def detail_tugas(koneksi, task_id: str) -> tuple | None:
-    """Ambil detail lengkap satu tugas (FR-06, DFD 2.3).
-
-    Returns:
-        Tuple (task_id, nama, deskripsi, event_id, division_id, pic_id, deadline,
-        prioritas, status, pic_nama, nama_divisi, coordinator_id), atau None
-        bila tugas tidak ditemukan.
-    """
+    """Ambil detail lengkap satu tugas."""
     return ambil_task_theo_id(koneksi, task_id)
+
+
+def detail_tugas_pic(koneksi, task_id: str, pic_id: int) -> tuple | None:
+    """Detail tugas hanya dapat dilihat PIC pemilik tugas."""
+    return ambil_task_pic_theo_id(koneksi, task_id, pic_id)
 
 
 def daftar_semua_tugas(koneksi) -> list[tuple]:
@@ -316,6 +316,16 @@ def daftar_checklist(koneksi, task_id: str) -> list[tuple]:
     """Ambil daftar checklist untuk tugas tertentu."""
     return ambil_checklist_theo_task(koneksi, task_id)
 
+def hitung_persentase_checklist(koneksi, task_id: str) -> int:
+    """Hitung persentase checklist yang sudah selesai."""
+    checklist = daftar_checklist(koneksi, task_id)
+
+    if not checklist:
+        return 0
+
+    jumlah_selesai = sum(1 for item in checklist if bool(item[2]))
+    return round((jumlah_selesai / len(checklist)) * 100)
+
 
 def tambah_checklist(
     koneksi,
@@ -330,6 +340,8 @@ def tambah_checklist(
 
     Hanya KOORDINATOR atau PM yang boleh menambah checklist.
     """
+    if not isinstance(item, str) or not item.strip():
+        raise ValueError("Item checklist tidak boleh kosong.")
     _pastikan_hak_kelola_tugas(
         koneksi,
         actor_role,
@@ -371,6 +383,24 @@ def daftar_lampiran(koneksi, task_id: str) -> list[tuple]:
     """Ambil daftar lampiran untuk tugas tertentu."""
     return ambil_attachment_theo_task(koneksi, task_id)
 
+def buka_lampiran(koneksi, attachment_id: int) -> bytes:
+    """Buka kembali file lampiran berdasarkan ID."""
+    lampiran = ambil_attachment_theo_id(koneksi, attachment_id)
+
+    if not lampiran:
+        raise FileNotFoundError(
+            f"Lampiran dengan ID {attachment_id} tidak ditemukan."
+        )
+
+    path = Path(lampiran[3])
+
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"File lampiran '{lampiran[2]}' tidak ditemukan di penyimpanan."
+        )
+
+    with open(path, "rb") as file:
+        return file.read()
 
 def tambah_lampiran(
     koneksi,

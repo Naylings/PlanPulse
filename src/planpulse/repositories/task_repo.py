@@ -41,6 +41,24 @@ def ambil_task_theo_id(koneksi: KoneksiMariaDB, task_id: str) -> tuple | None:
     return results[0] if results else None
 
 
+def ambil_task_pic_theo_id(
+    koneksi: KoneksiMariaDB, task_id: str, pic_id: int
+) -> tuple | None:
+    """Ambil detail tugas hanya jika tugas dimiliki PIC tersebut."""
+    query = """
+        SELECT t.task_id, t.nama, t.deskripsi, t.event_id, t.division_id,
+               t.pic_id, t.deadline, t.prioritas, t.status,
+               u.nama AS pic_nama, d.nama_divisi
+        FROM tasks t
+        LEFT JOIN users u ON t.pic_id = u.user_id
+        LEFT JOIN divisions d ON t.division_id = d.division_id
+        WHERE t.task_id = ? AND t.pic_id = ?
+        LIMIT 1
+    """
+    results = koneksi.select(query, (task_id, pic_id))
+    return results[0] if results else None
+
+
 def ambil_tasks_theo_event(koneksi: KoneksiMariaDB, event_id: str) -> list[tuple]:
     """Ambil tugas berdasarkan event_id."""
     query = """
@@ -393,13 +411,66 @@ def ubah_checklist(
     return koneksi.update(query, (selesai, checklist_id))
 
 
-def ambil_attachment_theo_task(koneksi: KoneksiMariaDB, task_id: str) -> list[tuple]:
-    """Ambil lampiran untuk tugas tertentu."""
-    query = (
-        "SELECT attachment_id, nama_file, path, diunggah_oleh, diunggah_pada "
-        "FROM task_attachments WHERE task_id = ?"
-    )
+
+def ambil_checklist_theo_task(
+    koneksi: KoneksiMariaDB, task_id: str
+) -> list[tuple]:
+    """Ambil checklist untuk tugas tertentu."""
+    query = """
+        SELECT checklist_id, item, selesai
+        FROM task_checklists
+        WHERE task_id = ?
+    """
     return koneksi.select(query, (task_id,))
+
+
+def tambah_checklist(
+    koneksi: KoneksiMariaDB, task_id: str, item: str, selesai: bool = False
+) -> int:
+    """Tambah checklist item untuk tugas."""
+    query = """
+        INSERT INTO task_checklists (task_id, item, selesai)
+        VALUES (?, ?, ?)
+    """
+    return koneksi.insert(query, (task_id, item, selesai))
+
+
+def ubah_checklist(
+    koneksi: KoneksiMariaDB, checklist_id: int, selesai: bool
+) -> int:
+    """Update status selesai pada checklist item."""
+    query = """
+        UPDATE task_checklists
+        SET selesai = ?
+        WHERE checklist_id = ?
+    """
+    return koneksi.update(query, (selesai, checklist_id))
+
+
+def ambil_attachment_theo_task(
+    koneksi: KoneksiMariaDB, task_id: str
+) -> list[tuple]:
+    """Ambil semua lampiran untuk tugas tertentu."""
+    query = """
+        SELECT attachment_id, nama_file, path, diunggah_oleh, diunggah_pada
+        FROM task_attachments
+        WHERE task_id = ?
+    """
+    return koneksi.select(query, (task_id,))
+
+
+def ambil_attachment_theo_id(
+    koneksi: KoneksiMariaDB, attachment_id: int
+) -> tuple | None:
+    """Ambil satu data lampiran berdasarkan ID."""
+    query = """
+        SELECT attachment_id, task_id, nama_file, path
+        FROM task_attachments
+        WHERE attachment_id = ?
+        LIMIT 1
+    """
+    results = koneksi.select(query, (attachment_id,))
+    return results[0] if results else None
 
 
 def tambah_attachment(
@@ -410,14 +481,19 @@ def tambah_attachment(
     diunggah_oleh: int,
 ) -> int:
     """Tambah lampiran untuk tugas."""
-    query = (
-        "INSERT INTO task_attachments (task_id, nama_file, path, diunggah_oleh, diunggah_pada) "
-        "VALUES (?, ?, ?, ?, NOW())"
-    )
+    query = """
+        INSERT INTO task_attachments
+        (task_id, nama_file, path, diunggah_oleh, diunggah_pada)
+        VALUES (?, ?, ?, ?, NOW())
+    """
     return koneksi.insert(query, (task_id, nama_file, path, diunggah_oleh))
 
-
-def hapus_attachment(koneksi: KoneksiMariaDB, attachment_id: int) -> int:
+def hapus_attachment(
+    koneksi: KoneksiMariaDB, attachment_id: int
+) -> int:
     """Hapus lampiran berdasarkan ID."""
-    query = "DELETE FROM task_attachments WHERE attachment_id = ?"
+    query = """
+        DELETE FROM task_attachments
+        WHERE attachment_id = ?
+    """
     return koneksi.delete(query, (attachment_id,))
