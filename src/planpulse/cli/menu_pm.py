@@ -205,7 +205,7 @@ def _alur_kelola_tugas(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
             "KELOLA TUGAS",
             label_keluar="Kembali",
         )
-        pilih = minta_pilihan(7)
+        pilih = minta_pilihan(8)
         if pilih == 0:
             return
 
@@ -326,6 +326,10 @@ def _alur_kelola_tugas(koneksi: KoneksiMariaDB, user: dict[str, object]) -> None
                     cetak_ok("Lampiran tugas berhasil disimpan.")
                 else:
                     cetak_gagal("Gagal menyimpan lampiran.")
+            elif pilih == 8:
+                keyword = minta_teks("Kata kunci nama event: ")
+                hasil = event_divisi.filter_event(koneksi, keyword=keyword)
+                cetak_tabel(["Event ID", "Nama Event", "Tanggal", "Status"], hasil)
         except (ValueError, PermissionError, FileNotFoundError, OSError) as e:
             cetak_gagal(str(e))
 

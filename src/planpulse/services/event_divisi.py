@@ -220,3 +220,21 @@ def ubah_divisi(
 def cek_permission_event(koneksi: KoneksiMariaDB, role: str) -> bool:
     """Cek apakah role boleh mengelola event dan divisi."""
     return bool(ambil_hak_akses(role, koneksi).get("kelola_event", False))
+
+def _linear_search_nama_event(rows, keyword):
+    target = keyword.strip().lower()
+    hasil = []
+    for r in rows:
+        if target in str(r[1]).lower():
+            hasil.append(r)
+    return hasil
+
+
+def filter_event(koneksi, keyword=None):
+    keyword = keyword.strip() if keyword and keyword.strip() else None
+    rows = ambil_semua_event(koneksi)
+
+    if not keyword:
+        return rows
+
+    return _linear_search_nama_event(rows, keyword)
